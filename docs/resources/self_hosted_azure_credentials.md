@@ -25,7 +25,9 @@ Azure Key Vault credentials point a connection at a secret in your Azure Key Vau
 - `akv_vault_name` (String) Name of the key vault. Send this, `akv_vault_url`, or both.
 - `akv_vault_url` (String) URL of the key vault. Send this, `akv_vault_name`, or both.
 - `bq_project_id` (String) BigQuery project the connection reads from. Only for a BigQuery connection.
+- `catalog` (String) Data catalog to query, for an `athena` or `presto` connection. Omit it to use the default, `AwsDataCatalog` for Athena.
 - `sql_warehouse_id` (String) Databricks SQL warehouse the connection runs queries on. Required for a `databricks-sql-warehouse` or `databricks-metastore-sql-warehouse` connection.
+- `workgroup` (String) Athena workgroup to run queries in. Only for an `athena` connection. Omit it to use the `primary` workgroup.
 
 ### Read-Only
 

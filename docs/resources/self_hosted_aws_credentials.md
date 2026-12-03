@@ -153,8 +153,10 @@ output "storage_type" {
 - `assumable_role` (String) ARN of a role the deployment assumes to read the secret. Omit it to read as itself.
 - `aws_region` (String) AWS region of the secret. Omit it to use the deployment's own region.
 - `bq_project_id` (String) BigQuery project the connection reads from. Only for a BigQuery connection.
+- `catalog` (String) Data catalog to query, for an `athena` or `presto` connection. Omit it to use the default, `AwsDataCatalog` for Athena.
 - `external_id` (String) External id the assumed role's trust policy requires, if it requires one.
 - `sql_warehouse_id` (String) Databricks SQL warehouse the connection runs queries on. Required for a `databricks-sql-warehouse` or `databricks-metastore-sql-warehouse` connection.
+- `workgroup` (String) Athena workgroup to run queries in. Only for an `athena` connection. Omit it to use the `primary` workgroup.
 
 ### Read-Only
 

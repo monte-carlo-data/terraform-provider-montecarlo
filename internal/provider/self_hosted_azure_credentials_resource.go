@@ -73,8 +73,14 @@ func (r *selfHostedAzureCredentialsResource) Create(ctx context.Context, req res
 	if !plan.BqProjectId.IsNull() && !plan.BqProjectId.IsUnknown() {
 		body.SetBqProjectId(plan.BqProjectId.ValueString())
 	}
+	if !plan.Catalog.IsNull() && !plan.Catalog.IsUnknown() {
+		body.SetCatalog(plan.Catalog.ValueString())
+	}
 	if !plan.SqlWarehouseId.IsNull() && !plan.SqlWarehouseId.IsUnknown() {
 		body.SetSqlWarehouseId(plan.SqlWarehouseId.ValueString())
+	}
+	if !plan.Workgroup.IsNull() && !plan.Workgroup.IsUnknown() {
+		body.SetWorkgroup(plan.Workgroup.ValueString())
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.AzureKeyVaultCredentialsOut, *http.Response, error) {
@@ -127,8 +133,14 @@ func (r *selfHostedAzureCredentialsResource) Update(ctx context.Context, req res
 	if !plan.BqProjectId.IsNull() && !plan.BqProjectId.IsUnknown() {
 		body.SetBqProjectId(plan.BqProjectId.ValueString())
 	}
+	if !plan.Catalog.IsNull() && !plan.Catalog.IsUnknown() {
+		body.SetCatalog(plan.Catalog.ValueString())
+	}
 	if !plan.SqlWarehouseId.IsNull() && !plan.SqlWarehouseId.IsUnknown() {
 		body.SetSqlWarehouseId(plan.SqlWarehouseId.ValueString())
+	}
+	if !plan.Workgroup.IsNull() && !plan.Workgroup.IsUnknown() {
+		body.SetWorkgroup(plan.Workgroup.ValueString())
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.AzureKeyVaultCredentialsOut, *http.Response, error) {
@@ -180,10 +192,20 @@ func selfHostedAzureCredentialsToModel(o *sdk.AzureKeyVaultCredentialsOut) resou
 	} else {
 		m.BqProjectId = types.StringNull()
 	}
+	if v, ok := o.GetCatalogOk(); ok && v != nil {
+		m.Catalog = types.StringValue(*v)
+	} else {
+		m.Catalog = types.StringNull()
+	}
 	if v, ok := o.GetSqlWarehouseIdOk(); ok && v != nil {
 		m.SqlWarehouseId = types.StringValue(*v)
 	} else {
 		m.SqlWarehouseId = types.StringNull()
+	}
+	if v, ok := o.GetWorkgroupOk(); ok && v != nil {
+		m.Workgroup = types.StringValue(*v)
+	} else {
+		m.Workgroup = types.StringNull()
 	}
 	return m
 }
