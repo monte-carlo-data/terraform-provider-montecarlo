@@ -15,7 +15,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -119,10 +118,9 @@ func stringValues(set map[string]string) map[string]tftypes.Value {
 	return out
 }
 
-// Optional and computed, with no replacement: a configuration that leaves the attribute out
-// plans the value already in state, and changing one updates the credentials in place.
-func TestAwsRoleAuthAttributesAreOptionalComputedAndNeverReplace(t *testing.T) {
-	ctx := context.Background()
+// Optional and computed: a configuration that leaves the attribute out plans the value already
+// in state.
+func TestAwsRoleAuthAttributesAreOptionalAndComputed(t *testing.T) {
 	for _, rc := range awsRoleCredentialResources {
 		t.Run(rc.typeName, func(t *testing.T) {
 			s := resourceSchema(t, rc.newResource)
@@ -131,18 +129,57 @@ func TestAwsRoleAuthAttributesAreOptionalComputedAndNeverReplace(t *testing.T) {
 				if !a.Optional || !a.Computed {
 					t.Errorf("%s: Optional=%v Computed=%v, want both", name, a.Optional, a.Computed)
 				}
-				for _, m := range a.PlanModifiers {
-					var resp planmodifier.StringResponse
-					m.PlanModifyString(ctx, planmodifier.StringRequest{
-						Path: path.Root(name), StateValue: types.StringValue("before"), PlanValue: types.StringValue("after"),
-						State: tfsdk.State{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), map[string]tftypes.Value{})},
-					}, &resp)
-					if resp.RequiresReplace {
-						t.Errorf("%s: a change requires replacement, want an in-place update", name)
-					}
-				}
 			}
 		})
+	}
+}
+
+// Changing the mode, or any attribute that describes it, plans an in-place update with the
+// configured value: no replacement, so the connections using the credentials stay.
+func TestChangingAnAwsRoleAuthAttributeUpdatesInPlace(t *testing.T) {
+	ctx := context.Background()
+	changed := map[string]string{
+		"auth_type": "iam", "assumable_role": "arn:aws:iam::000000000000:role/other-role",
+		"external_id": "other-external-id", "aws_region": "eu-west-1",
+		"catalog": "other_catalog", "workgroup": "other-workgroup",
+	}
+	for _, rc := range awsRoleCredentialResources {
+		s := resourceSchema(t, rc.newResource)
+		typ := s.Type().TerraformType(ctx)
+		prior := stringValues(rc.assumeFields)
+		for k, v := range map[string]string{
+			"id": awsCredentialsID, "connection_type": "example", "storage_type": "mc_managed",
+			"created_time": "2026-12-01T00:00:00Z",
+		} {
+			prior[k] = str(v)
+		}
+		for _, name := range rc.authAttrs {
+			t.Run(rc.typeName+"/"+name, func(t *testing.T) {
+				config := stringValues(map[string]string{
+					"assumable_role": exampleRole, "external_id": "example-external-id", "aws_region": "us-east-1",
+				})
+				if name == "auth_type" {
+					// Switching to iam leaves the role and external id out of the configuration.
+					config = map[string]tftypes.Value{"aws_region": str("us-east-1")}
+				}
+				config[name] = str(changed[name])
+				resp := planThroughServer(t, rc.typeName, s, object(typ, prior), object(typ, config))
+				if len(resp.RequiresReplace) != 0 {
+					t.Errorf("plan requires replacement for %v, want an in-place update", resp.RequiresReplace)
+				}
+				planned, err := resp.PlannedState.Unmarshal(typ)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var vals map[string]tftypes.Value
+				if err := planned.As(&vals); err != nil {
+					t.Fatal(err)
+				}
+				if !vals[name].Equal(str(changed[name])) {
+					t.Errorf("planned %s = %v, want %q", name, vals[name], changed[name])
+				}
+			})
+		}
 	}
 }
 
