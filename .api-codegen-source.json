@@ -1,11 +1,11 @@
 {
-  "api_codegen_commit": "8048dbc99196b0c7f99bb9236f1e4ff4482ec6c9",
-  "api_codegen_run_id": 47116627850,
-  "generated_at": "2026-12-03T13:35:58Z",
+  "api_codegen_commit": "56c397ae63b1a741411e94ecac03904fe0366931",
+  "api_codegen_run_id": 47123280153,
+  "generated_at": "2026-12-03T14:12:05Z",
   "tfplugingen_openapi_version": "0.3.0",
   "tfplugingen_framework_version": "0.4.1",
-  "mc_sdk_go_commit": "4b74a7565b0f0e9ec105f9be3f9a2b8ad7395ca9",
-  "monolith_commit": "d3b1073d484ac96c5d3834ca68b49f62d348f666",
-  "monolith_run_id": 47115095500,
-  "exported_at": "2026-12-03T13:24:29Z"
+  "mc_sdk_go_commit": "d772ed60068f6132768cd4beb06a58333835ccdf",
+  "monolith_commit": "e0b6d0637249e7530e92cd7f1f71bf3e48dfbe52",
+  "monolith_run_id": 47121666135,
+  "exported_at": "2026-12-03T14:01:27Z"
 }

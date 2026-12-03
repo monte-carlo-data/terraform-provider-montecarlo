@@ -17,6 +17,11 @@ func GlueCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "ARN of the IAM role in your AWS account that the deployment assumes. Null unless set.",
 				MarkdownDescription: "ARN of the IAM role in your AWS account that the deployment assumes. Null unless set.",
 			},
+			"auth_type": schema.StringAttribute{
+				Computed:            true,
+				Description:         "How the deployment authenticates to AWS. `iam_assume_role`, the default, assumes `assumable_role`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent.",
+				MarkdownDescription: "How the deployment authenticates to AWS. `iam_assume_role`, the default, assumes `assumable_role`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent.",
+			},
 			"aws_region": schema.StringAttribute{
 				Computed:            true,
 				Description:         "AWS region to call. Null means the deployment's own region.",
@@ -58,13 +63,14 @@ func GlueCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 				MarkdownDescription: "Where the secret lives. Fixed once created.",
 			},
 		},
-		Description:         "Glue credentials are the IAM role Monte Carlo assumes to read a Glue catalog. A Glue connection is the main connection of a data-lake warehouse.",
-		MarkdownDescription: "Glue credentials are the IAM role Monte Carlo assumes to read a Glue catalog. A Glue connection is the main connection of a data-lake warehouse.",
+		Description:         "Glue credentials are the IAM role Monte Carlo assumes to read a Glue catalog, or the collection agent's own AWS role. A Glue connection is the main connection of a data-lake warehouse.",
+		MarkdownDescription: "Glue credentials are the IAM role Monte Carlo assumes to read a Glue catalog, or the collection agent's own AWS role. A Glue connection is the main connection of a data-lake warehouse.",
 	}
 }
 
 type GlueCredentialsModel struct {
 	AssumableRole  types.String `tfsdk:"assumable_role"`
+	AuthType       types.String `tfsdk:"auth_type"`
 	AwsRegion      types.String `tfsdk:"aws_region"`
 	ConnectionType types.String `tfsdk:"connection_type"`
 	CreatedTime    types.String `tfsdk:"created_time"`

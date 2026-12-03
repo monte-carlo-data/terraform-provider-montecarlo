@@ -16,12 +16,25 @@ func AthenaCredentialsResourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
 			"assumable_role": schema.StringAttribute{
-				Required:            true,
-				Description:         "ARN of the IAM role in your AWS account that the deployment assumes.",
-				MarkdownDescription: "ARN of the IAM role in your AWS account that the deployment assumes.",
+				Optional:            true,
+				Computed:            true,
+				Description:         "ARN of the IAM role in your AWS account that the deployment assumes. Required with `iam_assume_role`, and refused with `iam`.",
+				MarkdownDescription: "ARN of the IAM role in your AWS account that the deployment assumes. Required with `iam_assume_role`, and refused with `iam`.",
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(1, 2048),
 					stringvalidator.RegexMatches(regexp.MustCompile("^arn:(aws[a-zA-Z-]*)?:iam::\\d{12}:role/.+$"), ""),
+				},
+			},
+			"auth_type": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "How the deployment authenticates to AWS. `iam_assume_role`, the default, assumes `assumable_role`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. Omit it for `iam_assume_role`.",
+				MarkdownDescription: "How the deployment authenticates to AWS. `iam_assume_role`, the default, assumes `assumable_role`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. Omit it for `iam_assume_role`.",
+				Validators: []validator.String{
+					stringvalidator.OneOf(
+						"iam_assume_role",
+						"iam",
+					),
 				},
 			},
 			"aws_region": schema.StringAttribute{
@@ -56,8 +69,8 @@ func AthenaCredentialsResourceSchema(ctx context.Context) schema.Schema {
 			"external_id": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
-				Description:         "External id your role's trust policy requires, if it requires one. It is not the deployment's `aws_external_id`.",
-				MarkdownDescription: "External id your role's trust policy requires, if it requires one. It is not the deployment's `aws_external_id`.",
+				Description:         "External id your role's trust policy requires, if it requires one. It is not the deployment's `aws_external_id`. Refused with `iam`.",
+				MarkdownDescription: "External id your role's trust policy requires, if it requires one. It is not the deployment's `aws_external_id`. Refused with `iam`.",
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(1, 1224),
 				},
@@ -82,13 +95,14 @@ func AthenaCredentialsResourceSchema(ctx context.Context) schema.Schema {
 				},
 			},
 		},
-		Description:         "Athena credentials are the IAM role Monte Carlo assumes to run Athena queries. An Athena connection goes on a data-lake warehouse.",
-		MarkdownDescription: "Athena credentials are the IAM role Monte Carlo assumes to run Athena queries. An Athena connection goes on a data-lake warehouse.",
+		Description:         "Athena credentials are the IAM role Monte Carlo assumes to run Athena queries, or the collection agent's own AWS role. An Athena connection goes on a data-lake warehouse.",
+		MarkdownDescription: "Athena credentials are the IAM role Monte Carlo assumes to run Athena queries, or the collection agent's own AWS role. An Athena connection goes on a data-lake warehouse.",
 	}
 }
 
 type AthenaCredentialsModel struct {
 	AssumableRole  types.String `tfsdk:"assumable_role"`
+	AuthType       types.String `tfsdk:"auth_type"`
 	AwsRegion      types.String `tfsdk:"aws_region"`
 	Catalog        types.String `tfsdk:"catalog"`
 	ConnectionType types.String `tfsdk:"connection_type"`

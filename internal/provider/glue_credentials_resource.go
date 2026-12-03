@@ -58,7 +58,13 @@ func (r *glueCredentialsResource) Create(ctx context.Context, req resource.Creat
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	body := sdk.NewGlueCredentialsIn(plan.AssumableRole.ValueString())
+	body := sdk.NewGlueCredentialsIn()
+	if !plan.AssumableRole.IsNull() && !plan.AssumableRole.IsUnknown() {
+		body.SetAssumableRole(plan.AssumableRole.ValueString())
+	}
+	if !plan.AuthType.IsNull() && !plan.AuthType.IsUnknown() {
+		body.SetAuthType(sdk.AwsAuthType(plan.AuthType.ValueString()))
+	}
 	if !plan.AwsRegion.IsNull() && !plan.AwsRegion.IsUnknown() {
 		body.SetAwsRegion(plan.AwsRegion.ValueString())
 	}
@@ -110,6 +116,9 @@ func (r *glueCredentialsResource) Update(ctx context.Context, req resource.Updat
 	if !plan.AssumableRole.IsNull() && !plan.AssumableRole.IsUnknown() {
 		body.SetAssumableRole(plan.AssumableRole.ValueString())
 	}
+	if !plan.AuthType.IsNull() && !plan.AuthType.IsUnknown() {
+		body.SetAuthType(sdk.AwsAuthType(plan.AuthType.ValueString()))
+	}
 	if !plan.AwsRegion.IsNull() && !plan.AwsRegion.IsUnknown() {
 		body.SetAwsRegion(plan.AwsRegion.ValueString())
 	}
@@ -148,6 +157,7 @@ func (r *glueCredentialsResource) ImportState(ctx context.Context, req resource.
 
 func glueCredentialsToModel(o *sdk.GlueCredentialsOut) resource_glue_credentials.GlueCredentialsModel {
 	m := resource_glue_credentials.GlueCredentialsModel{
+		AuthType:       types.StringValue(string(o.GetAuthType())),
 		ConnectionType: types.StringValue(o.GetConnectionType()),
 		CreatedTime:    types.StringValue(o.GetCreatedTime().Format(time.RFC3339)),
 		Id:             types.StringValue(o.GetId()),
