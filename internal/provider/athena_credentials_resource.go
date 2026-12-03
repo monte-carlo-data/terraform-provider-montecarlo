@@ -58,7 +58,13 @@ func (r *athenaCredentialsResource) Create(ctx context.Context, req resource.Cre
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	body := sdk.NewAthenaCredentialsIn(plan.AssumableRole.ValueString())
+	body := sdk.NewAthenaCredentialsIn()
+	if !plan.AssumableRole.IsNull() && !plan.AssumableRole.IsUnknown() {
+		body.SetAssumableRole(plan.AssumableRole.ValueString())
+	}
+	if !plan.AuthType.IsNull() && !plan.AuthType.IsUnknown() {
+		body.SetAuthType(sdk.AwsAuthType(plan.AuthType.ValueString()))
+	}
 	if !plan.AwsRegion.IsNull() && !plan.AwsRegion.IsUnknown() {
 		body.SetAwsRegion(plan.AwsRegion.ValueString())
 	}
@@ -113,6 +119,9 @@ func (r *athenaCredentialsResource) Update(ctx context.Context, req resource.Upd
 	if !plan.AssumableRole.IsNull() && !plan.AssumableRole.IsUnknown() {
 		body.SetAssumableRole(plan.AssumableRole.ValueString())
 	}
+	if !plan.AuthType.IsNull() && !plan.AuthType.IsUnknown() {
+		body.SetAuthType(sdk.AwsAuthType(plan.AuthType.ValueString()))
+	}
 	if !plan.AwsRegion.IsNull() && !plan.AwsRegion.IsUnknown() {
 		body.SetAwsRegion(plan.AwsRegion.ValueString())
 	}
@@ -154,6 +163,7 @@ func (r *athenaCredentialsResource) ImportState(ctx context.Context, req resourc
 
 func athenaCredentialsToModel(o *sdk.AthenaCredentialsOut) resource_athena_credentials.AthenaCredentialsModel {
 	m := resource_athena_credentials.AthenaCredentialsModel{
+		AuthType:       types.StringValue(string(o.GetAuthType())),
 		ConnectionType: types.StringValue(o.GetConnectionType()),
 		CreatedTime:    types.StringValue(o.GetCreatedTime().Format(time.RFC3339)),
 		Id:             types.StringValue(o.GetId()),

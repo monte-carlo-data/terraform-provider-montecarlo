@@ -56,6 +56,7 @@ func (d *glueCredentialsDataSource) Read(ctx context.Context, req datasource.Rea
 	}
 	m := datasource_glue_credentials.GlueCredentialsModel{
 		CredentialsId:  cfg.CredentialsId,
+		AuthType:       types.StringValue(string(out.GetAuthType())),
 		ConnectionType: types.StringValue(out.GetConnectionType()),
 		CreatedTime:    types.StringValue(out.GetCreatedTime().Format(time.RFC3339)),
 		Id:             types.StringValue(out.GetId()),

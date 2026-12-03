@@ -17,6 +17,11 @@ func AthenaCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "ARN of the IAM role in your AWS account that the deployment assumes. Null unless set.",
 				MarkdownDescription: "ARN of the IAM role in your AWS account that the deployment assumes. Null unless set.",
 			},
+			"auth_type": schema.StringAttribute{
+				Computed:            true,
+				Description:         "How the deployment authenticates to AWS. `iam_assume_role`, the default, assumes `assumable_role`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent.",
+				MarkdownDescription: "How the deployment authenticates to AWS. `iam_assume_role`, the default, assumes `assumable_role`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent.",
+			},
 			"aws_region": schema.StringAttribute{
 				Computed:            true,
 				Description:         "AWS region to call. Null means the deployment's own region.",
@@ -63,13 +68,14 @@ func AthenaCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 				MarkdownDescription: "Athena workgroup to run queries in. Null means the `primary` workgroup.",
 			},
 		},
-		Description:         "Athena credentials are the IAM role Monte Carlo assumes to run Athena queries. An Athena connection goes on a data-lake warehouse.",
-		MarkdownDescription: "Athena credentials are the IAM role Monte Carlo assumes to run Athena queries. An Athena connection goes on a data-lake warehouse.",
+		Description:         "Athena credentials are the IAM role Monte Carlo assumes to run Athena queries, or the collection agent's own AWS role. An Athena connection goes on a data-lake warehouse.",
+		MarkdownDescription: "Athena credentials are the IAM role Monte Carlo assumes to run Athena queries, or the collection agent's own AWS role. An Athena connection goes on a data-lake warehouse.",
 	}
 }
 
 type AthenaCredentialsModel struct {
 	AssumableRole  types.String `tfsdk:"assumable_role"`
+	AuthType       types.String `tfsdk:"auth_type"`
 	AwsRegion      types.String `tfsdk:"aws_region"`
 	Catalog        types.String `tfsdk:"catalog"`
 	ConnectionType types.String `tfsdk:"connection_type"`

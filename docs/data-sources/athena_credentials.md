@@ -3,12 +3,12 @@
 page_title: "montecarlo_athena_credentials Data Source - Monte Carlo"
 subcategory: "Credentials: Cloud Warehouses"
 description: |-
-  Athena credentials are the IAM role Monte Carlo assumes to run Athena queries. An Athena connection goes on a data-lake warehouse.
+  Athena credentials are the IAM role Monte Carlo assumes to run Athena queries, or the collection agent's own AWS role. An Athena connection goes on a data-lake warehouse.
 ---
 
 # montecarlo_athena_credentials (Data Source)
 
-Athena credentials are the IAM role Monte Carlo assumes to run Athena queries. An Athena connection goes on a data-lake warehouse.
+Athena credentials are the IAM role Monte Carlo assumes to run Athena queries, or the collection agent's own AWS role. An Athena connection goes on a data-lake warehouse.
 
 
 
@@ -22,6 +22,7 @@ Athena credentials are the IAM role Monte Carlo assumes to run Athena queries. A
 ### Read-Only
 
 - `assumable_role` (String) ARN of the IAM role in your AWS account that the deployment assumes. Null unless set.
+- `auth_type` (String) How the deployment authenticates to AWS. `iam_assume_role`, the default, assumes `assumable_role`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent.
 - `aws_region` (String) AWS region to call. Null means the deployment's own region.
 - `catalog` (String) Athena data catalog to query. Null means `AwsDataCatalog`.
 - `connection_type` (String) The connection type the credentials are for, such as `snowflake`. Fixed once created.
