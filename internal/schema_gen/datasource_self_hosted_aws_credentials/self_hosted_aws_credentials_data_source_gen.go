@@ -32,6 +32,11 @@ func SelfHostedAwsCredentialsDataSourceSchema(ctx context.Context) schema.Schema
 				Description:         "BigQuery project the connection reads from. Null unless set.",
 				MarkdownDescription: "BigQuery project the connection reads from. Null unless set.",
 			},
+			"catalog": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Data catalog to query, for an `athena` or `presto` connection. Null means the default: `AwsDataCatalog` for Athena.",
+				MarkdownDescription: "Data catalog to query, for an `athena` or `presto` connection. Null means the default: `AwsDataCatalog` for Athena.",
+			},
 			"connection_type": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The connection type the credentials are for, such as `snowflake`. Fixed once created.",
@@ -67,6 +72,11 @@ func SelfHostedAwsCredentialsDataSourceSchema(ctx context.Context) schema.Schema
 				Description:         "Where the secret lives. Fixed once created.",
 				MarkdownDescription: "Where the secret lives. Fixed once created.",
 			},
+			"workgroup": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Athena workgroup to run queries in. Null means the `primary` workgroup.",
+				MarkdownDescription: "Athena workgroup to run queries in. Null means the `primary` workgroup.",
+			},
 		},
 		Description:         "AWS Secrets Manager credentials point a connection at a secret in your AWS Secrets Manager. Monte Carlo stores the reference, not the secret, and reads the secret each time the connection is used.",
 		MarkdownDescription: "AWS Secrets Manager credentials point a connection at a secret in your AWS Secrets Manager. Monte Carlo stores the reference, not the secret, and reads the secret each time the connection is used.",
@@ -78,6 +88,7 @@ type SelfHostedAwsCredentialsModel struct {
 	AwsRegion      types.String `tfsdk:"aws_region"`
 	AwsSecret      types.String `tfsdk:"aws_secret"`
 	BqProjectId    types.String `tfsdk:"bq_project_id"`
+	Catalog        types.String `tfsdk:"catalog"`
 	ConnectionType types.String `tfsdk:"connection_type"`
 	CreatedTime    types.String `tfsdk:"created_time"`
 	CredentialsId  types.String `tfsdk:"credentials_id"`
@@ -85,4 +96,5 @@ type SelfHostedAwsCredentialsModel struct {
 	Id             types.String `tfsdk:"id"`
 	SqlWarehouseId types.String `tfsdk:"sql_warehouse_id"`
 	StorageType    types.String `tfsdk:"storage_type"`
+	Workgroup      types.String `tfsdk:"workgroup"`
 }

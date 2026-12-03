@@ -17,6 +17,11 @@ func SelfHostedEnvVarCredentialsDataSourceSchema(ctx context.Context) schema.Sch
 				Description:         "BigQuery project the connection reads from. Null unless set.",
 				MarkdownDescription: "BigQuery project the connection reads from. Null unless set.",
 			},
+			"catalog": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Data catalog to query, for an `athena` or `presto` connection. Null means the default: `AwsDataCatalog` for Athena.",
+				MarkdownDescription: "Data catalog to query, for an `athena` or `presto` connection. Null means the default: `AwsDataCatalog` for Athena.",
+			},
 			"connection_type": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The connection type the credentials are for, such as `snowflake`. Fixed once created.",
@@ -57,6 +62,11 @@ func SelfHostedEnvVarCredentialsDataSourceSchema(ctx context.Context) schema.Sch
 				Description:         "Where the secret lives. Fixed once created.",
 				MarkdownDescription: "Where the secret lives. Fixed once created.",
 			},
+			"workgroup": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Athena workgroup to run queries in. Null means the `primary` workgroup.",
+				MarkdownDescription: "Athena workgroup to run queries in. Null means the `primary` workgroup.",
+			},
 		},
 		Description:         "Environment variable credentials name the environment variable on your deployment that holds a connection's credentials. Monte Carlo stores the name, not the value.",
 		MarkdownDescription: "Environment variable credentials name the environment variable on your deployment that holds a connection's credentials. Monte Carlo stores the name, not the value.",
@@ -65,6 +75,7 @@ func SelfHostedEnvVarCredentialsDataSourceSchema(ctx context.Context) schema.Sch
 
 type SelfHostedEnvVarCredentialsModel struct {
 	BqProjectId    types.String `tfsdk:"bq_project_id"`
+	Catalog        types.String `tfsdk:"catalog"`
 	ConnectionType types.String `tfsdk:"connection_type"`
 	CreatedTime    types.String `tfsdk:"created_time"`
 	CredentialsId  types.String `tfsdk:"credentials_id"`
@@ -73,4 +84,5 @@ type SelfHostedEnvVarCredentialsModel struct {
 	KmsKeyId       types.String `tfsdk:"kms_key_id"`
 	SqlWarehouseId types.String `tfsdk:"sql_warehouse_id"`
 	StorageType    types.String `tfsdk:"storage_type"`
+	Workgroup      types.String `tfsdk:"workgroup"`
 }

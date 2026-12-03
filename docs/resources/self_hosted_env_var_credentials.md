@@ -23,8 +23,10 @@ Environment variable credentials name the environment variable on your deploymen
 ### Optional
 
 - `bq_project_id` (String) BigQuery project the connection reads from. Only for a BigQuery connection.
+- `catalog` (String) Data catalog to query, for an `athena` or `presto` connection. Omit it to use the default, `AwsDataCatalog` for Athena.
 - `kms_key_id` (String) AWS KMS key the variable's value is encrypted with. Omit it for a value stored in the clear.
 - `sql_warehouse_id` (String) Databricks SQL warehouse the connection runs queries on. Required for a `databricks-sql-warehouse` or `databricks-metastore-sql-warehouse` connection.
+- `workgroup` (String) Athena workgroup to run queries in. Only for an `athena` connection. Omit it to use the `primary` workgroup.
 
 ### Read-Only
 

@@ -23,6 +23,15 @@ func SelfHostedEnvVarCredentialsResourceSchema(ctx context.Context) schema.Schem
 					stringvalidator.LengthBetween(1, 200),
 				},
 			},
+			"catalog": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Data catalog to query, for an `athena` or `presto` connection. Omit it to use the default, `AwsDataCatalog` for Athena.",
+				MarkdownDescription: "Data catalog to query, for an `athena` or `presto` connection. Omit it to use the default, `AwsDataCatalog` for Athena.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 256),
+				},
+			},
 			"connection_type": schema.StringAttribute{
 				Required:            true,
 				Description:         "The connection type the credentials are for, such as `snowflake` or `bigquery`, or one of your custom connector types. Fixed once created.",
@@ -72,6 +81,15 @@ func SelfHostedEnvVarCredentialsResourceSchema(ctx context.Context) schema.Schem
 				Description:         "Where the secret lives. Fixed once created.",
 				MarkdownDescription: "Where the secret lives. Fixed once created.",
 			},
+			"workgroup": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Athena workgroup to run queries in. Only for an `athena` connection. Omit it to use the `primary` workgroup.",
+				MarkdownDescription: "Athena workgroup to run queries in. Only for an `athena` connection. Omit it to use the `primary` workgroup.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 256),
+				},
+			},
 		},
 		Description:         "Environment variable credentials name the environment variable on your deployment that holds a connection's credentials. Monte Carlo stores the name, not the value.",
 		MarkdownDescription: "Environment variable credentials name the environment variable on your deployment that holds a connection's credentials. Monte Carlo stores the name, not the value.",
@@ -80,6 +98,7 @@ func SelfHostedEnvVarCredentialsResourceSchema(ctx context.Context) schema.Schem
 
 type SelfHostedEnvVarCredentialsModel struct {
 	BqProjectId    types.String `tfsdk:"bq_project_id"`
+	Catalog        types.String `tfsdk:"catalog"`
 	ConnectionType types.String `tfsdk:"connection_type"`
 	CreatedTime    types.String `tfsdk:"created_time"`
 	EnvVarName     types.String `tfsdk:"env_var_name"`
@@ -87,4 +106,5 @@ type SelfHostedEnvVarCredentialsModel struct {
 	KmsKeyId       types.String `tfsdk:"kms_key_id"`
 	SqlWarehouseId types.String `tfsdk:"sql_warehouse_id"`
 	StorageType    types.String `tfsdk:"storage_type"`
+	Workgroup      types.String `tfsdk:"workgroup"`
 }

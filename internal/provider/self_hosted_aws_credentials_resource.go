@@ -73,11 +73,17 @@ func (r *selfHostedAwsCredentialsResource) Create(ctx context.Context, req resou
 	if !plan.BqProjectId.IsNull() && !plan.BqProjectId.IsUnknown() {
 		body.SetBqProjectId(plan.BqProjectId.ValueString())
 	}
+	if !plan.Catalog.IsNull() && !plan.Catalog.IsUnknown() {
+		body.SetCatalog(plan.Catalog.ValueString())
+	}
 	if !plan.ExternalId.IsNull() && !plan.ExternalId.IsUnknown() {
 		body.SetExternalId(plan.ExternalId.ValueString())
 	}
 	if !plan.SqlWarehouseId.IsNull() && !plan.SqlWarehouseId.IsUnknown() {
 		body.SetSqlWarehouseId(plan.SqlWarehouseId.ValueString())
+	}
+	if !plan.Workgroup.IsNull() && !plan.Workgroup.IsUnknown() {
+		body.SetWorkgroup(plan.Workgroup.ValueString())
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.AwsSecretsManagerCredentialsOut, *http.Response, error) {
@@ -130,11 +136,17 @@ func (r *selfHostedAwsCredentialsResource) Update(ctx context.Context, req resou
 	if !plan.BqProjectId.IsNull() && !plan.BqProjectId.IsUnknown() {
 		body.SetBqProjectId(plan.BqProjectId.ValueString())
 	}
+	if !plan.Catalog.IsNull() && !plan.Catalog.IsUnknown() {
+		body.SetCatalog(plan.Catalog.ValueString())
+	}
 	if !plan.ExternalId.IsNull() && !plan.ExternalId.IsUnknown() {
 		body.SetExternalId(plan.ExternalId.ValueString())
 	}
 	if !plan.SqlWarehouseId.IsNull() && !plan.SqlWarehouseId.IsUnknown() {
 		body.SetSqlWarehouseId(plan.SqlWarehouseId.ValueString())
+	}
+	if !plan.Workgroup.IsNull() && !plan.Workgroup.IsUnknown() {
+		body.SetWorkgroup(plan.Workgroup.ValueString())
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.AwsSecretsManagerCredentialsOut, *http.Response, error) {
@@ -186,6 +198,11 @@ func selfHostedAwsCredentialsToModel(o *sdk.AwsSecretsManagerCredentialsOut) res
 	} else {
 		m.BqProjectId = types.StringNull()
 	}
+	if v, ok := o.GetCatalogOk(); ok && v != nil {
+		m.Catalog = types.StringValue(*v)
+	} else {
+		m.Catalog = types.StringNull()
+	}
 	if v, ok := o.GetExternalIdOk(); ok && v != nil {
 		m.ExternalId = types.StringValue(*v)
 	} else {
@@ -195,6 +212,11 @@ func selfHostedAwsCredentialsToModel(o *sdk.AwsSecretsManagerCredentialsOut) res
 		m.SqlWarehouseId = types.StringValue(*v)
 	} else {
 		m.SqlWarehouseId = types.StringNull()
+	}
+	if v, ok := o.GetWorkgroupOk(); ok && v != nil {
+		m.Workgroup = types.StringValue(*v)
+	} else {
+		m.Workgroup = types.StringNull()
 	}
 	return m
 }

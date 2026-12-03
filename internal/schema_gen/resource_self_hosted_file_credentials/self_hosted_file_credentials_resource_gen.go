@@ -23,6 +23,15 @@ func SelfHostedFileCredentialsResourceSchema(ctx context.Context) schema.Schema 
 					stringvalidator.LengthBetween(1, 200),
 				},
 			},
+			"catalog": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Data catalog to query, for an `athena` or `presto` connection. Omit it to use the default, `AwsDataCatalog` for Athena.",
+				MarkdownDescription: "Data catalog to query, for an `athena` or `presto` connection. Omit it to use the default, `AwsDataCatalog` for Athena.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 256),
+				},
+			},
 			"connection_type": schema.StringAttribute{
 				Required:            true,
 				Description:         "The connection type the credentials are for, such as `snowflake` or `bigquery`, or one of your custom connector types. Fixed once created.",
@@ -63,6 +72,15 @@ func SelfHostedFileCredentialsResourceSchema(ctx context.Context) schema.Schema 
 				Description:         "Where the secret lives. Fixed once created.",
 				MarkdownDescription: "Where the secret lives. Fixed once created.",
 			},
+			"workgroup": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Athena workgroup to run queries in. Only for an `athena` connection. Omit it to use the `primary` workgroup.",
+				MarkdownDescription: "Athena workgroup to run queries in. Only for an `athena` connection. Omit it to use the `primary` workgroup.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 256),
+				},
+			},
 		},
 		Description:         "File credentials name the file on your deployment that holds a connection's credentials. Monte Carlo stores the path, not the contents.",
 		MarkdownDescription: "File credentials name the file on your deployment that holds a connection's credentials. Monte Carlo stores the path, not the contents.",
@@ -71,10 +89,12 @@ func SelfHostedFileCredentialsResourceSchema(ctx context.Context) schema.Schema 
 
 type SelfHostedFileCredentialsModel struct {
 	BqProjectId    types.String `tfsdk:"bq_project_id"`
+	Catalog        types.String `tfsdk:"catalog"`
 	ConnectionType types.String `tfsdk:"connection_type"`
 	CreatedTime    types.String `tfsdk:"created_time"`
 	FilePath       types.String `tfsdk:"file_path"`
 	Id             types.String `tfsdk:"id"`
 	SqlWarehouseId types.String `tfsdk:"sql_warehouse_id"`
 	StorageType    types.String `tfsdk:"storage_type"`
+	Workgroup      types.String `tfsdk:"workgroup"`
 }

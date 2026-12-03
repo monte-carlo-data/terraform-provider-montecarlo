@@ -22,9 +22,11 @@ GCP Secret Manager credentials point a connection at a secret in your GCP Secret
 ### Read-Only
 
 - `bq_project_id` (String) BigQuery project the connection reads from. Null unless set.
+- `catalog` (String) Data catalog to query, for an `athena` or `presto` connection. Null means the default: `AwsDataCatalog` for Athena.
 - `connection_type` (String) The connection type the credentials are for, such as `snowflake`. Fixed once created.
 - `created_time` (String) When the credentials were created.
 - `gcp_secret` (String) Name of the GCP Secret Manager secret holding the connection's credentials.
 - `id` (String) Unique identifier of the credentials.
 - `sql_warehouse_id` (String) Databricks SQL warehouse the connection runs queries on. Null unless set.
 - `storage_type` (String) Where the secret lives. Fixed once created.
+- `workgroup` (String) Athena workgroup to run queries in. Null means the `primary` workgroup.

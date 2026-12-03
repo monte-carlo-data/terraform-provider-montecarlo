@@ -69,6 +69,11 @@ func (d *selfHostedEnvVarCredentialsDataSource) Read(ctx context.Context, req da
 	} else {
 		m.BqProjectId = types.StringNull()
 	}
+	if v, ok := out.GetCatalogOk(); ok && v != nil {
+		m.Catalog = types.StringValue(*v)
+	} else {
+		m.Catalog = types.StringNull()
+	}
 	if v, ok := out.GetKmsKeyIdOk(); ok && v != nil {
 		m.KmsKeyId = types.StringValue(*v)
 	} else {
@@ -78,6 +83,11 @@ func (d *selfHostedEnvVarCredentialsDataSource) Read(ctx context.Context, req da
 		m.SqlWarehouseId = types.StringValue(*v)
 	} else {
 		m.SqlWarehouseId = types.StringNull()
+	}
+	if v, ok := out.GetWorkgroupOk(); ok && v != nil {
+		m.Workgroup = types.StringValue(*v)
+	} else {
+		m.Workgroup = types.StringNull()
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, m)...)
 }

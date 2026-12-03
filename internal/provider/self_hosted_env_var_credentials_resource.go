@@ -67,11 +67,17 @@ func (r *selfHostedEnvVarCredentialsResource) Create(ctx context.Context, req re
 	if !plan.BqProjectId.IsNull() && !plan.BqProjectId.IsUnknown() {
 		body.SetBqProjectId(plan.BqProjectId.ValueString())
 	}
+	if !plan.Catalog.IsNull() && !plan.Catalog.IsUnknown() {
+		body.SetCatalog(plan.Catalog.ValueString())
+	}
 	if !plan.KmsKeyId.IsNull() && !plan.KmsKeyId.IsUnknown() {
 		body.SetKmsKeyId(plan.KmsKeyId.ValueString())
 	}
 	if !plan.SqlWarehouseId.IsNull() && !plan.SqlWarehouseId.IsUnknown() {
 		body.SetSqlWarehouseId(plan.SqlWarehouseId.ValueString())
+	}
+	if !plan.Workgroup.IsNull() && !plan.Workgroup.IsUnknown() {
+		body.SetWorkgroup(plan.Workgroup.ValueString())
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.EnvVarCredentialsOut, *http.Response, error) {
@@ -115,6 +121,9 @@ func (r *selfHostedEnvVarCredentialsResource) Update(ctx context.Context, req re
 	if !plan.BqProjectId.IsNull() && !plan.BqProjectId.IsUnknown() {
 		body.SetBqProjectId(plan.BqProjectId.ValueString())
 	}
+	if !plan.Catalog.IsNull() && !plan.Catalog.IsUnknown() {
+		body.SetCatalog(plan.Catalog.ValueString())
+	}
 	if !plan.EnvVarName.IsNull() && !plan.EnvVarName.IsUnknown() {
 		body.SetEnvVarName(plan.EnvVarName.ValueString())
 	}
@@ -123,6 +132,9 @@ func (r *selfHostedEnvVarCredentialsResource) Update(ctx context.Context, req re
 	}
 	if !plan.SqlWarehouseId.IsNull() && !plan.SqlWarehouseId.IsUnknown() {
 		body.SetSqlWarehouseId(plan.SqlWarehouseId.ValueString())
+	}
+	if !plan.Workgroup.IsNull() && !plan.Workgroup.IsUnknown() {
+		body.SetWorkgroup(plan.Workgroup.ValueString())
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.EnvVarCredentialsOut, *http.Response, error) {
@@ -164,6 +176,11 @@ func selfHostedEnvVarCredentialsToModel(o *sdk.EnvVarCredentialsOut) resource_se
 	} else {
 		m.BqProjectId = types.StringNull()
 	}
+	if v, ok := o.GetCatalogOk(); ok && v != nil {
+		m.Catalog = types.StringValue(*v)
+	} else {
+		m.Catalog = types.StringNull()
+	}
 	if v, ok := o.GetKmsKeyIdOk(); ok && v != nil {
 		m.KmsKeyId = types.StringValue(*v)
 	} else {
@@ -173,6 +190,11 @@ func selfHostedEnvVarCredentialsToModel(o *sdk.EnvVarCredentialsOut) resource_se
 		m.SqlWarehouseId = types.StringValue(*v)
 	} else {
 		m.SqlWarehouseId = types.StringNull()
+	}
+	if v, ok := o.GetWorkgroupOk(); ok && v != nil {
+		m.Workgroup = types.StringValue(*v)
+	} else {
+		m.Workgroup = types.StringNull()
 	}
 	return m
 }
