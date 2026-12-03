@@ -178,6 +178,14 @@ func TestChangingAnAwsRoleAuthAttributeUpdatesInPlace(t *testing.T) {
 				if !vals[name].Equal(str(changed[name])) {
 					t.Errorf("planned %s = %v, want %q", name, vals[name], changed[name])
 				}
+				if name == "auth_type" {
+					// Unknown is sent as nothing, so the old role does not go back with iam.
+					for _, left := range []string{"assumable_role", "external_id"} {
+						if vals[left].IsKnown() {
+							t.Errorf("planned %s = %v, want unknown so it is not sent", left, vals[left])
+						}
+					}
+				}
 			})
 		}
 	}
@@ -296,23 +304,32 @@ func TestCreatingAwsRoleCredentialsWithIAMSendsNoRole(t *testing.T) {
 	}
 }
 
-// updateWith runs Update from the state in prior to plan, and returns the request body.
+// updateWith runs Update from the state in prior to plan, and returns the request body. An
+// attribute the plan holds as unknown is one the configuration leaves out, so the config holds
+// null for it, as Terraform's does.
 func updateWith(t *testing.T, newResource func() resource.Resource, response string, prior, plan map[string]tftypes.Value) map[string]any {
 	t.Helper()
 	ctx := context.Background()
 	api := &apiRecorder{response: response}
 	r, empty := configured(t, newResource, api.client(t))
 	typ := empty.Schema.Type().TerraformType(ctx)
-	prior["id"] = str(awsCredentialsID)
+	priorVals := map[string]tftypes.Value{"id": str(awsCredentialsID)}
+	for k, v := range prior {
+		priorVals[k] = v
+	}
 	planned := map[string]tftypes.Value{"id": str(awsCredentialsID)}
+	config := map[string]tftypes.Value{}
 	for k, v := range plan {
 		planned[k] = v
+		if v.IsKnown() {
+			config[k] = v
+		}
 	}
-	state := tfsdk.State{Schema: empty.Schema, Raw: object(typ, prior)}
+	state := tfsdk.State{Schema: empty.Schema, Raw: object(typ, priorVals)}
 	updated := resource.UpdateResponse{State: state}
 	r.Update(ctx, resource.UpdateRequest{
 		Plan:   tfsdk.Plan{Schema: empty.Schema, Raw: object(typ, planned)},
-		Config: tfsdk.Config{Schema: empty.Schema, Raw: object(typ, planned)},
+		Config: tfsdk.Config{Schema: empty.Schema, Raw: object(typ, config)},
 		State:  state,
 	}, &updated)
 	if updated.Diagnostics.HasError() {
@@ -519,6 +536,9 @@ func TestSelfHostedAthenaCredentialsCarryCatalogAndWorkgroup(t *testing.T) {
 	r, empty := configured(t, NewSelfHostedAwsCredentialsResource, api.client(t))
 	imported := resource.ImportStateResponse{State: empty}
 	r.(resource.ResourceWithImportState).ImportState(ctx, resource.ImportStateRequest{ID: awsCredentialsID}, &imported)
+	if imported.Diagnostics.HasError() {
+		t.Fatalf("import: %v", imported.Diagnostics)
+	}
 	read := resource.ReadResponse{State: imported.State}
 	r.Read(ctx, resource.ReadRequest{State: imported.State}, &read)
 	if read.Diagnostics.HasError() {
