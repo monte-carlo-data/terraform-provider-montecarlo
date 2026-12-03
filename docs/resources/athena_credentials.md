@@ -22,9 +22,9 @@ Athena credentials are the IAM role Monte Carlo assumes to run Athena queries, o
 # - `iam_assume_role`, the default when `auth_type` is omitted: Monte Carlo
 #   assumes `assumable_role`, a role in your AWS account.
 # - `iam`: the collection agent uses its own AWS role, with no role to assume,
-#   so grant that role the Athena, Glue and S3 access. The deployment needs an AWS collection
-#   agent, direct or proxied; on any other deployment, a generic agent
-#   included, the API refuses the connection. With a generic agent, use
+#   so grant that role the Athena, Glue and S3 access. The deployment needs an
+#   AWS collection agent, direct or proxied; on any other deployment, a generic
+#   agent included, the API refuses the connection. With a generic agent, use
 #   `montecarlo_self_hosted_aws_credentials` instead, with no role in the
 #   secret.
 #

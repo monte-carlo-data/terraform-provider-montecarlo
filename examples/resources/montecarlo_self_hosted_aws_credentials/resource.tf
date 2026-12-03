@@ -110,10 +110,10 @@ resource "montecarlo_self_hosted_aws_credentials" "snowflake" {
   # assumable_role = "arn:aws:iam::123456789012:role/monte-carlo-secret-reader"
   # external_id    = "..."
 
-  # For an `athena` connection, the workgroup and data catalog to query. Omit
-  # them for the `primary` workgroup and `AwsDataCatalog`. When the secret's
-  # `connect_args` holds no `assumable_role`, the agent queries Athena with its
-  # own AWS role.
+  # Only with `connection_type = "athena"`, not on these Snowflake credentials:
+  # the workgroup and data catalog to query. Omit them for the `primary`
+  # workgroup and `AwsDataCatalog`. When the secret's `connect_args` holds no
+  # `assumable_role`, the agent queries Athena with its own AWS role.
   # workgroup = "monte-carlo"
   # catalog   = "AwsDataCatalog"
 
