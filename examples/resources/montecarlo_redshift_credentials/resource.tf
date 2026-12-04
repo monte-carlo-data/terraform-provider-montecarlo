@@ -1,5 +1,26 @@
-# A Redshift connection with credentials Monte Carlo stores: the warehouse, a
-# database user and its password, and the connection that joins them.
+# A Redshift connection with credentials Monte Carlo stores: the warehouse, the
+# credentials, and the connection that joins them.
+#
+# Redshift credentials authenticate in one of three ways, chosen by `auth_type`:
+#
+# - `password`: a database user and its password. New credentials with no
+#   `auth_type` use it. To switch existing credentials from an IAM mode back to
+#   `password`, set `auth_type = "password"`: removing `auth_type` from the
+#   configuration keeps the mode already stored.
+# - `iam`: the collection agent's own AWS role, through temporary Redshift
+#   credentials. The connection's deployment needs an AWS collection agent: the
+#   API refuses a connection that uses these credentials on any other
+#   deployment, a generic agent included. With a generic agent, use one of the
+#   self-hosted credentials resources instead.
+# - `iam_assume_role`: Monte Carlo assumes `assumable_role`, a role in your AWS
+#   account, with `external_id` if its trust policy requires one.
+#
+# With either IAM mode, `user` is optional and the password is left out.
+# `cluster_identifier` (provisioned) or `workgroup_name` (Serverless), never
+# both, and `aws_region` are read from a standard Redshift host; set them when
+# the host is a PrivateLink or custom endpoint. Terraform does not check which
+# arguments go with which mode when it plans; the API refuses a combination
+# that does not fit when it applies.
 #
 # To keep the password in your own store instead, use one of the self-hosted
 # credentials resources.
@@ -31,7 +52,10 @@ resource "montecarlo_warehouse" "redshift" {
   deployment_id = "<deployment id, from the Monte Carlo app>"
 }
 
+# A database user and its password.
 resource "montecarlo_redshift_credentials" "redshift" {
+  auth_type = "password"
+
   host    = "examplecluster.abc123xyz789.us-east-1.redshift.amazonaws.com"
   port    = 5439
   db_name = "analytics"
@@ -49,6 +73,31 @@ resource "montecarlo_redshift_credentials" "redshift" {
   # defaults.
   # ssl_verify_identity = true
   # ssl_ca_data         = file("${path.module}/redshift-ca.pem")
+}
+
+# Or the collection agent's own AWS role, for a Serverless workgroup behind a
+# custom endpoint.
+resource "montecarlo_redshift_credentials" "agent_role" {
+  auth_type      = "iam"
+  host           = "redshift.internal.example.com"
+  port           = 5439
+  db_name        = "analytics"
+  user           = "monte_carlo"
+  aws_region     = "us-east-1"
+  workgroup_name = "analytics"
+}
+
+# Or a role in your AWS account that Monte Carlo assumes.
+resource "montecarlo_redshift_credentials" "assume_role" {
+  auth_type      = "iam_assume_role"
+  assumable_role = "arn:aws:iam::123456789012:role/monte-carlo-redshift"
+
+  # Only if the role's trust policy requires one.
+  # external_id = "..."
+
+  host    = "examplecluster.abc123xyz789.us-east-1.redshift.amazonaws.com"
+  port    = 5439
+  db_name = "analytics"
 }
 
 # The connection's type comes from the credentials, and has to fit the
