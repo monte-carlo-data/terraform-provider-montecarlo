@@ -58,6 +58,7 @@ func (d *redshiftCredentialsDataSource) Read(ctx context.Context, req datasource
 	}
 	m := datasource_redshift_credentials.RedshiftCredentialsModel{
 		CredentialsId:  cfg.CredentialsId,
+		AuthType:       types.StringValue(string(out.GetAuthType())),
 		ConnectionType: types.StringValue(out.GetConnectionType()),
 		CreatedTime:    types.StringValue(out.GetCreatedTime().Format(time.RFC3339)),
 		DbName:         types.StringValue(out.GetDbName()),
@@ -65,7 +66,26 @@ func (d *redshiftCredentialsDataSource) Read(ctx context.Context, req datasource
 		Id:             types.StringValue(out.GetId()),
 		Port:           types.Int64Value(int64(out.GetPort())),
 		StorageType:    types.StringValue(string(out.GetStorageType())),
-		User:           types.StringValue(out.GetUser()),
+	}
+	if v, ok := out.GetAssumableRoleOk(); ok && v != nil {
+		m.AssumableRole = types.StringValue(*v)
+	} else {
+		m.AssumableRole = types.StringNull()
+	}
+	if v, ok := out.GetAwsRegionOk(); ok && v != nil {
+		m.AwsRegion = types.StringValue(*v)
+	} else {
+		m.AwsRegion = types.StringNull()
+	}
+	if v, ok := out.GetClusterIdentifierOk(); ok && v != nil {
+		m.ClusterIdentifier = types.StringValue(*v)
+	} else {
+		m.ClusterIdentifier = types.StringNull()
+	}
+	if v, ok := out.GetExternalIdOk(); ok && v != nil {
+		m.ExternalId = types.StringValue(*v)
+	} else {
+		m.ExternalId = types.StringNull()
 	}
 	if v, ok := out.GetSslCaDataOk(); ok && v != nil {
 		m.SslCaData = types.StringValue(*v)
@@ -91,6 +111,16 @@ func (d *redshiftCredentialsDataSource) Read(ctx context.Context, req datasource
 		m.SslVerifyIdentity = types.BoolValue(*v)
 	} else {
 		m.SslVerifyIdentity = types.BoolNull()
+	}
+	if v, ok := out.GetUserOk(); ok && v != nil {
+		m.User = types.StringValue(*v)
+	} else {
+		m.User = types.StringNull()
+	}
+	if v, ok := out.GetWorkgroupNameOk(); ok && v != nil {
+		m.WorkgroupName = types.StringValue(*v)
+	} else {
+		m.WorkgroupName = types.StringNull()
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, m)...)
 }

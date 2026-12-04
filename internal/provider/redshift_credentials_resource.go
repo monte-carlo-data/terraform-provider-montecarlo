@@ -63,7 +63,25 @@ func (r *redshiftCredentialsResource) Create(ctx context.Context, req resource.C
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	body := sdk.NewRedshiftCredentialsIn(plan.Host.ValueString(), int32(plan.Port.ValueInt64()), plan.User.ValueString(), config.PasswordWo.ValueString(), plan.DbName.ValueString())
+	body := sdk.NewRedshiftCredentialsIn(plan.Host.ValueString(), int32(plan.Port.ValueInt64()), plan.DbName.ValueString())
+	if !plan.AssumableRole.IsNull() && !plan.AssumableRole.IsUnknown() {
+		body.SetAssumableRole(plan.AssumableRole.ValueString())
+	}
+	if !plan.AuthType.IsNull() && !plan.AuthType.IsUnknown() {
+		body.SetAuthType(sdk.RedshiftAuthType(plan.AuthType.ValueString()))
+	}
+	if !plan.AwsRegion.IsNull() && !plan.AwsRegion.IsUnknown() {
+		body.SetAwsRegion(plan.AwsRegion.ValueString())
+	}
+	if !plan.ClusterIdentifier.IsNull() && !plan.ClusterIdentifier.IsUnknown() {
+		body.SetClusterIdentifier(plan.ClusterIdentifier.ValueString())
+	}
+	if !plan.ExternalId.IsNull() && !plan.ExternalId.IsUnknown() {
+		body.SetExternalId(plan.ExternalId.ValueString())
+	}
+	if !config.PasswordWo.IsNull() && !config.PasswordWo.IsUnknown() {
+		body.SetPassword(config.PasswordWo.ValueString())
+	}
 	if !plan.SslCaData.IsNull() && !plan.SslCaData.IsUnknown() {
 		body.SetSslCaData(plan.SslCaData.ValueString())
 	}
@@ -78,6 +96,12 @@ func (r *redshiftCredentialsResource) Create(ctx context.Context, req resource.C
 	}
 	if !plan.SslVerifyIdentity.IsNull() && !plan.SslVerifyIdentity.IsUnknown() {
 		body.SetSslVerifyIdentity(plan.SslVerifyIdentity.ValueBool())
+	}
+	if !plan.User.IsNull() && !plan.User.IsUnknown() {
+		body.SetUser(plan.User.ValueString())
+	}
+	if !plan.WorkgroupName.IsNull() && !plan.WorkgroupName.IsUnknown() {
+		body.SetWorkgroupName(plan.WorkgroupName.ValueString())
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.RedshiftCredentialsOut, *http.Response, error) {
@@ -121,8 +145,23 @@ func (r *redshiftCredentialsResource) Update(ctx context.Context, req resource.U
 		return
 	}
 	body := sdk.NewRedshiftCredentialsPatch()
+	if !plan.AssumableRole.IsNull() && !plan.AssumableRole.IsUnknown() {
+		body.SetAssumableRole(plan.AssumableRole.ValueString())
+	}
+	if !plan.AuthType.IsNull() && !plan.AuthType.IsUnknown() {
+		body.SetAuthType(sdk.RedshiftAuthType(plan.AuthType.ValueString()))
+	}
+	if !plan.AwsRegion.IsNull() && !plan.AwsRegion.IsUnknown() {
+		body.SetAwsRegion(plan.AwsRegion.ValueString())
+	}
+	if !plan.ClusterIdentifier.IsNull() && !plan.ClusterIdentifier.IsUnknown() {
+		body.SetClusterIdentifier(plan.ClusterIdentifier.ValueString())
+	}
 	if !plan.DbName.IsNull() && !plan.DbName.IsUnknown() {
 		body.SetDbName(plan.DbName.ValueString())
+	}
+	if !plan.ExternalId.IsNull() && !plan.ExternalId.IsUnknown() {
+		body.SetExternalId(plan.ExternalId.ValueString())
 	}
 	if !plan.Host.IsNull() && !plan.Host.IsUnknown() {
 		body.SetHost(plan.Host.ValueString())
@@ -150,6 +189,9 @@ func (r *redshiftCredentialsResource) Update(ctx context.Context, req resource.U
 	}
 	if !plan.User.IsNull() && !plan.User.IsUnknown() {
 		body.SetUser(plan.User.ValueString())
+	}
+	if !plan.WorkgroupName.IsNull() && !plan.WorkgroupName.IsUnknown() {
+		body.SetWorkgroupName(plan.WorkgroupName.ValueString())
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.RedshiftCredentialsOut, *http.Response, error) {
@@ -180,6 +222,7 @@ func (r *redshiftCredentialsResource) ImportState(ctx context.Context, req resou
 
 func redshiftCredentialsToModel(o *sdk.RedshiftCredentialsOut, password_wo_version types.Int64) resource_redshift_credentials.RedshiftCredentialsModel {
 	m := resource_redshift_credentials.RedshiftCredentialsModel{
+		AuthType:          types.StringValue(string(o.GetAuthType())),
 		ConnectionType:    types.StringValue(o.GetConnectionType()),
 		CreatedTime:       types.StringValue(o.GetCreatedTime().Format(time.RFC3339)),
 		DbName:            types.StringValue(o.GetDbName()),
@@ -187,8 +230,27 @@ func redshiftCredentialsToModel(o *sdk.RedshiftCredentialsOut, password_wo_versi
 		Id:                types.StringValue(o.GetId()),
 		Port:              types.Int64Value(int64(o.GetPort())),
 		StorageType:       types.StringValue(string(o.GetStorageType())),
-		User:              types.StringValue(o.GetUser()),
 		PasswordWoVersion: password_wo_version,
+	}
+	if v, ok := o.GetAssumableRoleOk(); ok && v != nil {
+		m.AssumableRole = types.StringValue(*v)
+	} else {
+		m.AssumableRole = types.StringNull()
+	}
+	if v, ok := o.GetAwsRegionOk(); ok && v != nil {
+		m.AwsRegion = types.StringValue(*v)
+	} else {
+		m.AwsRegion = types.StringNull()
+	}
+	if v, ok := o.GetClusterIdentifierOk(); ok && v != nil {
+		m.ClusterIdentifier = types.StringValue(*v)
+	} else {
+		m.ClusterIdentifier = types.StringNull()
+	}
+	if v, ok := o.GetExternalIdOk(); ok && v != nil {
+		m.ExternalId = types.StringValue(*v)
+	} else {
+		m.ExternalId = types.StringNull()
 	}
 	if v, ok := o.GetSslCaDataOk(); ok && v != nil {
 		m.SslCaData = types.StringValue(*v)
@@ -214,6 +276,16 @@ func redshiftCredentialsToModel(o *sdk.RedshiftCredentialsOut, password_wo_versi
 		m.SslVerifyIdentity = types.BoolValue(*v)
 	} else {
 		m.SslVerifyIdentity = types.BoolNull()
+	}
+	if v, ok := o.GetUserOk(); ok && v != nil {
+		m.User = types.StringValue(*v)
+	} else {
+		m.User = types.StringNull()
+	}
+	if v, ok := o.GetWorkgroupNameOk(); ok && v != nil {
+		m.WorkgroupName = types.StringValue(*v)
+	} else {
+		m.WorkgroupName = types.StringNull()
 	}
 	// An unreturned field the config omits arrives unknown and no response fills it, so it
 	// resolves to null. Terraform rejects an unknown after apply.
