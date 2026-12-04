@@ -21,9 +21,14 @@ Redshift credentials are the login Monte Carlo stores for Redshift connections t
 
 ### Read-Only
 
+- `assumable_role` (String) ARN of the IAM role in your AWS account to assume. Required with `iam_assume_role`, and refused with `password` and `iam`. Null unless set.
+- `auth_type` (String) How Monte Carlo signs in. `password` uses `user` and `password`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. `iam_assume_role` assumes `assumable_role` first.
+- `aws_region` (String) AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Null unless set.
+- `cluster_identifier` (String) Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Null unless set.
 - `connection_type` (String) The connection type the credentials are for, such as `snowflake`. Fixed once created.
 - `created_time` (String) When the credentials were created.
 - `db_name` (String) Redshift database to connect to.
+- `external_id` (String) External id your role's trust policy requires, if it requires one. Only with `iam_assume_role`, and refused with `password` and `iam`. Null unless set.
 - `host` (String) Hostname of the database endpoint.
 - `id` (String) Unique identifier of the credentials.
 - `port` (Number) Port the database listens on.
@@ -33,4 +38,5 @@ Redshift credentials are the login Monte Carlo stores for Redshift connections t
 - `ssl_verify_cert` (Boolean) Check the server's certificate against the CA. Null when unset.
 - `ssl_verify_identity` (Boolean) Check the certificate and that it names the host. Null when unset.
 - `storage_type` (String) Where the secret lives. Fixed once created.
-- `user` (String) Database user Monte Carlo logs in as.
+- `user` (String) Database user Monte Carlo signs in as. Required with `password`. Optional with `iam` and `iam_assume_role`: without one, Monte Carlo signs in as the IAM identity. Null when none is set.
+- `workgroup_name` (String) Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Null unless set.

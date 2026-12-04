@@ -12,6 +12,26 @@ import (
 func RedshiftCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"assumable_role": schema.StringAttribute{
+				Computed:            true,
+				Description:         "ARN of the IAM role in your AWS account to assume. Required with `iam_assume_role`, and refused with `password` and `iam`. Null unless set.",
+				MarkdownDescription: "ARN of the IAM role in your AWS account to assume. Required with `iam_assume_role`, and refused with `password` and `iam`. Null unless set.",
+			},
+			"auth_type": schema.StringAttribute{
+				Computed:            true,
+				Description:         "How Monte Carlo signs in. `password` uses `user` and `password`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. `iam_assume_role` assumes `assumable_role` first.",
+				MarkdownDescription: "How Monte Carlo signs in. `password` uses `user` and `password`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. `iam_assume_role` assumes `assumable_role` first.",
+			},
+			"aws_region": schema.StringAttribute{
+				Computed:            true,
+				Description:         "AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Null unless set.",
+				MarkdownDescription: "AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Null unless set.",
+			},
+			"cluster_identifier": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Null unless set.",
+				MarkdownDescription: "Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Null unless set.",
+			},
 			"connection_type": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The connection type the credentials are for, such as `snowflake`. Fixed once created.",
@@ -31,6 +51,11 @@ func RedshiftCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "Redshift database to connect to.",
 				MarkdownDescription: "Redshift database to connect to.",
+			},
+			"external_id": schema.StringAttribute{
+				Computed:            true,
+				Description:         "External id your role's trust policy requires, if it requires one. Only with `iam_assume_role`, and refused with `password` and `iam`. Null unless set.",
+				MarkdownDescription: "External id your role's trust policy requires, if it requires one. Only with `iam_assume_role`, and refused with `password` and `iam`. Null unless set.",
 			},
 			"host": schema.StringAttribute{
 				Computed:            true,
@@ -79,8 +104,13 @@ func RedshiftCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"user": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Database user Monte Carlo logs in as.",
-				MarkdownDescription: "Database user Monte Carlo logs in as.",
+				Description:         "Database user Monte Carlo signs in as. Required with `password`. Optional with `iam` and `iam_assume_role`: without one, Monte Carlo signs in as the IAM identity. Null when none is set.",
+				MarkdownDescription: "Database user Monte Carlo signs in as. Required with `password`. Optional with `iam` and `iam_assume_role`: without one, Monte Carlo signs in as the IAM identity. Null when none is set.",
+			},
+			"workgroup_name": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Null unless set.",
+				MarkdownDescription: "Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Null unless set.",
 			},
 		},
 		Description:         "Redshift credentials are the login Monte Carlo stores for Redshift connections to use. The password is never returned.",
@@ -89,10 +119,15 @@ func RedshiftCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 }
 
 type RedshiftCredentialsModel struct {
+	AssumableRole           types.String `tfsdk:"assumable_role"`
+	AuthType                types.String `tfsdk:"auth_type"`
+	AwsRegion               types.String `tfsdk:"aws_region"`
+	ClusterIdentifier       types.String `tfsdk:"cluster_identifier"`
 	ConnectionType          types.String `tfsdk:"connection_type"`
 	CreatedTime             types.String `tfsdk:"created_time"`
 	CredentialsId           types.String `tfsdk:"credentials_id"`
 	DbName                  types.String `tfsdk:"db_name"`
+	ExternalId              types.String `tfsdk:"external_id"`
 	Host                    types.String `tfsdk:"host"`
 	Id                      types.String `tfsdk:"id"`
 	Port                    types.Int64  `tfsdk:"port"`
@@ -103,4 +138,5 @@ type RedshiftCredentialsModel struct {
 	SslVerifyIdentity       types.Bool   `tfsdk:"ssl_verify_identity"`
 	StorageType             types.String `tfsdk:"storage_type"`
 	User                    types.String `tfsdk:"user"`
+	WorkgroupName           types.String `tfsdk:"workgroup_name"`
 }

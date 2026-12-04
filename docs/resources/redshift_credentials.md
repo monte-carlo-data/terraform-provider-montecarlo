@@ -90,22 +90,28 @@ output "connection_type" {
 
 ### Required
 
-> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
-
 - `db_name` (String) Redshift database to connect to.
 - `host` (String) Hostname of the database endpoint.
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of the database user. Stored by Monte Carlo and never returned.
-- `password_wo_version` (Number) Bump to send `password_wo` again. Terraform stores this, never the secret.
 - `port` (Number) Port the database listens on.
-- `user` (String) Database user Monte Carlo logs in as.
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
+- `assumable_role` (String) ARN of the IAM role in your AWS account to assume. Required with `iam_assume_role`, and refused with `password` and `iam`.
+- `auth_type` (String) How Monte Carlo signs in. `password` uses `user` and `password`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. `iam_assume_role` assumes `assumable_role` first. Omit it for `password`.
+- `aws_region` (String) AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Refused with `password`.
+- `cluster_identifier` (String) Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Refused with `password`.
+- `external_id` (String) External id your role's trust policy requires, if it requires one. Only with `iam_assume_role`, and refused with `password` and `iam`.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of the database user. Required with `password`, and refused otherwise. Stored by Monte Carlo and never returned.
+- `password_wo_version` (Number) Bump to send `password_wo` again. Terraform stores this, never the secret.
 - `ssl_ca_data` (String) PEM text of the CA certificate the server's certificate is checked against.
 - `ssl_disabled` (Boolean) Connect without TLS.
 - `ssl_skip_cert_verification` (Boolean) Encrypt the connection without checking the server's certificate.
 - `ssl_verify_cert` (Boolean) Check the server's certificate against the CA.
 - `ssl_verify_identity` (Boolean) Check the certificate and that it names the host.
+- `user` (String) Database user Monte Carlo signs in as. Required with `password`. Optional with `iam` and `iam_assume_role`: without one, Monte Carlo signs in as the IAM identity.
+- `workgroup_name` (String) Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Refused with `password`.
 
 ### Read-Only
 

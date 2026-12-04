@@ -6,8 +6,10 @@ import (
 	"context"
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 )
@@ -15,6 +17,49 @@ import (
 func RedshiftCredentialsResourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"assumable_role": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "ARN of the IAM role in your AWS account to assume. Required with `iam_assume_role`, and refused with `password` and `iam`.",
+				MarkdownDescription: "ARN of the IAM role in your AWS account to assume. Required with `iam_assume_role`, and refused with `password` and `iam`.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 2048),
+					stringvalidator.RegexMatches(regexp.MustCompile("^arn:(aws[a-zA-Z-]*)?:iam::\\d{12}:role/.+$"), ""),
+				},
+			},
+			"auth_type": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "How Monte Carlo signs in. `password` uses `user` and `password`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. `iam_assume_role` assumes `assumable_role` first. Omit it for `password`.",
+				MarkdownDescription: "How Monte Carlo signs in. `password` uses `user` and `password`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. `iam_assume_role` assumes `assumable_role` first. Omit it for `password`.",
+				Validators: []validator.String{
+					stringvalidator.OneOf(
+						"password",
+						"iam",
+						"iam_assume_role",
+					),
+				},
+			},
+			"aws_region": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Refused with `password`.",
+				MarkdownDescription: "AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Refused with `password`.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 64),
+					stringvalidator.RegexMatches(regexp.MustCompile("^[a-z]{2,4}(-[a-z]+)+-\\d+$"), ""),
+				},
+			},
+			"cluster_identifier": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Refused with `password`.",
+				MarkdownDescription: "Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Refused with `password`.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 64),
+					stringvalidator.RegexMatches(regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,63}$"), ""),
+				},
+			},
 			"connection_type": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The connection type the credentials are for, such as `snowflake`. Fixed once created.",
@@ -33,6 +78,15 @@ func RedshiftCredentialsResourceSchema(ctx context.Context) schema.Schema {
 					stringvalidator.LengthBetween(1, 200),
 				},
 			},
+			"external_id": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "External id your role's trust policy requires, if it requires one. Only with `iam_assume_role`, and refused with `password` and `iam`.",
+				MarkdownDescription: "External id your role's trust policy requires, if it requires one. Only with `iam_assume_role`, and refused with `password` and `iam`.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 1224),
+				},
+			},
 			"host": schema.StringAttribute{
 				Required:            true,
 				Description:         "Hostname of the database endpoint.",
@@ -47,18 +101,22 @@ func RedshiftCredentialsResourceSchema(ctx context.Context) schema.Schema {
 				MarkdownDescription: "Unique identifier of the credentials.",
 			},
 			"password_wo": schema.StringAttribute{
-				Required:            true,
+				Optional:            true,
 				Sensitive:           true,
-				Description:         "Password of the database user. Stored by Monte Carlo and never returned.",
-				MarkdownDescription: "Password of the database user. Stored by Monte Carlo and never returned.",
+				Description:         "Password of the database user. Required with `password`, and refused otherwise. Stored by Monte Carlo and never returned.",
+				MarkdownDescription: "Password of the database user. Required with `password`, and refused otherwise. Stored by Monte Carlo and never returned.",
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(1, 1024),
+					stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("password_wo_version")),
 				},
 			},
 			"password_wo_version": schema.Int64Attribute{
-				Required:            true,
+				Optional:            true,
 				Description:         "Bump to send `password_wo` again. Terraform stores this, never the secret.",
 				MarkdownDescription: "Bump to send `password_wo` again. Terraform stores this, never the secret.",
+				Validators: []validator.Int64{
+					int64validator.AlsoRequires(path.MatchRelative().AtParent().AtName("password_wo")),
+				},
 			},
 			"port": schema.Int64Attribute{
 				Required:            true,
@@ -107,11 +165,22 @@ func RedshiftCredentialsResourceSchema(ctx context.Context) schema.Schema {
 				MarkdownDescription: "Where the secret lives. Fixed once created.",
 			},
 			"user": schema.StringAttribute{
-				Required:            true,
-				Description:         "Database user Monte Carlo logs in as.",
-				MarkdownDescription: "Database user Monte Carlo logs in as.",
+				Optional:            true,
+				Computed:            true,
+				Description:         "Database user Monte Carlo signs in as. Required with `password`. Optional with `iam` and `iam_assume_role`: without one, Monte Carlo signs in as the IAM identity.",
+				MarkdownDescription: "Database user Monte Carlo signs in as. Required with `password`. Optional with `iam` and `iam_assume_role`: without one, Monte Carlo signs in as the IAM identity.",
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(1, 200),
+				},
+			},
+			"workgroup_name": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Refused with `password`.",
+				MarkdownDescription: "Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Refused with `password`.",
+				Validators: []validator.String{
+					stringvalidator.LengthBetween(1, 64),
+					stringvalidator.RegexMatches(regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,63}$"), ""),
 				},
 			},
 		},
@@ -121,9 +190,14 @@ func RedshiftCredentialsResourceSchema(ctx context.Context) schema.Schema {
 }
 
 type RedshiftCredentialsModel struct {
+	AssumableRole           types.String `tfsdk:"assumable_role"`
+	AuthType                types.String `tfsdk:"auth_type"`
+	AwsRegion               types.String `tfsdk:"aws_region"`
+	ClusterIdentifier       types.String `tfsdk:"cluster_identifier"`
 	ConnectionType          types.String `tfsdk:"connection_type"`
 	CreatedTime             types.String `tfsdk:"created_time"`
 	DbName                  types.String `tfsdk:"db_name"`
+	ExternalId              types.String `tfsdk:"external_id"`
 	Host                    types.String `tfsdk:"host"`
 	Id                      types.String `tfsdk:"id"`
 	PasswordWo              types.String `tfsdk:"password_wo"`
@@ -136,4 +210,5 @@ type RedshiftCredentialsModel struct {
 	SslVerifyIdentity       types.Bool   `tfsdk:"ssl_verify_identity"`
 	StorageType             types.String `tfsdk:"storage_type"`
 	User                    types.String `tfsdk:"user"`
+	WorkgroupName           types.String `tfsdk:"workgroup_name"`
 }
