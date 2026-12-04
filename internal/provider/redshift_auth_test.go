@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -103,22 +104,38 @@ func TestRedshiftAuthAttributesRefuseAnEmptyString(t *testing.T) {
 	}
 }
 
-const redshiftPasswordOut = `{"id": "3c6f1d2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d", "connection_type": "redshift",
-	"storage_type": "mc_managed", "created_time": "2026-12-01T00:00:00Z",
-	"host": "example.abc123xyz.us-east-1.redshift.amazonaws.com", "port": 5439,
-	"db_name": "analytics", "user": "monte_carlo", "auth_type": "password"}`
+// redshiftOut is a response carrying every field the API returns: the given ones set, the rest
+// null, as the API sends them.
+func redshiftOut(set map[string]any) string {
+	out := map[string]any{
+		"id": "3c6f1d2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d", "connection_type": "redshift",
+		"storage_type": "mc_managed", "created_time": "2026-12-01T00:00:00Z", "port": 5439,
+		"db_name": "analytics", "host": "example.abc123xyz.us-east-1.redshift.amazonaws.com",
+		"ssl_ca_data": nil, "ssl_disabled": nil, "ssl_verify_cert": nil, "ssl_verify_identity": nil,
+		"ssl_skip_cert_verification": nil, "user": nil, "assumable_role": nil, "external_id": nil,
+		"aws_region": nil, "cluster_identifier": nil, "workgroup_name": nil,
+	}
+	for k, v := range set {
+		out[k] = v
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		panic(err)
+	}
+	return string(raw)
+}
 
-const redshiftIAMOut = `{"id": "3c6f1d2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d", "connection_type": "redshift",
-	"storage_type": "mc_managed", "created_time": "2026-12-01T00:00:00Z",
-	"host": "example.abc123xyz.us-east-1.redshift.amazonaws.com", "port": 5439,
-	"db_name": "analytics", "user": null, "auth_type": "iam", "aws_region": "us-east-1",
-	"cluster_identifier": "example"}`
-
-const redshiftAssumeRoleOut = `{"id": "3c6f1d2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d", "connection_type": "redshift",
-	"storage_type": "mc_managed", "created_time": "2026-12-01T00:00:00Z",
-	"host": "custom-endpoint.example.com", "port": 5439, "db_name": "analytics", "user": "monte_carlo",
-	"auth_type": "iam_assume_role", "assumable_role": "arn:aws:iam::000000000000:role/example-role",
-	"external_id": "example-external-id", "aws_region": "eu-west-1", "workgroup_name": "example-workgroup"}`
+var (
+	redshiftPasswordOut = redshiftOut(map[string]any{"user": "monte_carlo", "auth_type": "password"})
+	redshiftIAMOut      = redshiftOut(map[string]any{
+		"auth_type": "iam", "aws_region": "us-east-1", "cluster_identifier": "example",
+	})
+	redshiftAssumeRoleOut = redshiftOut(map[string]any{
+		"host": "custom-endpoint.example.com", "user": "monte_carlo", "auth_type": "iam_assume_role",
+		"assumable_role": "arn:aws:iam::000000000000:role/example-role",
+		"external_id":    "example-external-id", "aws_region": "eu-west-1", "workgroup_name": "example-workgroup",
+	})
+)
 
 func unknownString() tftypes.Value { return tftypes.NewValue(tftypes.String, tftypes.UnknownValue) }
 

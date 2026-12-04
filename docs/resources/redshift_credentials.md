@@ -18,8 +18,10 @@ Redshift credentials are the login Monte Carlo stores for Redshift connections t
 #
 # Redshift credentials authenticate in one of three ways, chosen by `auth_type`:
 #
-# - `password`, the default when `auth_type` is omitted: a database user and
-#   its password.
+# - `password`: a database user and its password. New credentials with no
+#   `auth_type` use it. To switch existing credentials from an IAM mode back to
+#   `password`, set `auth_type = "password"`: removing `auth_type` from the
+#   configuration keeps the mode already stored.
 # - `iam`: the collection agent's own AWS role, through temporary Redshift
 #   credentials. The deployment needs an AWS collection agent; on any other
 #   deployment, a generic agent included, the API refuses the credentials. With
@@ -64,8 +66,10 @@ resource "montecarlo_warehouse" "redshift" {
   deployment_id = "<deployment id, from the Monte Carlo app>"
 }
 
-# A database user and its password. Omitting `auth_type` means the same thing.
+# A database user and its password.
 resource "montecarlo_redshift_credentials" "redshift" {
+  auth_type = "password"
+
   host    = "examplecluster.abc123xyz789.us-east-1.redshift.amazonaws.com"
   port    = 5439
   db_name = "analytics"
