@@ -23,9 +23,10 @@ Redshift credentials are the login Monte Carlo stores for Redshift connections t
 #   `password`, set `auth_type = "password"`: removing `auth_type` from the
 #   configuration keeps the mode already stored.
 # - `iam`: the collection agent's own AWS role, through temporary Redshift
-#   credentials. The deployment needs an AWS collection agent; on any other
-#   deployment, a generic agent included, the API refuses the credentials. With
-#   a generic agent, use one of the self-hosted credentials resources instead.
+#   credentials. The connection's deployment needs an AWS collection agent: the
+#   API refuses a connection that uses these credentials on any other
+#   deployment, a generic agent included. With a generic agent, use one of the
+#   self-hosted credentials resources instead.
 # - `iam_assume_role`: Monte Carlo assumes `assumable_role`, a role in your AWS
 #   account, with `external_id` if its trust policy requires one.
 #

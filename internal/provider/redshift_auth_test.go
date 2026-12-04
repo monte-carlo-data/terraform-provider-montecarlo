@@ -12,7 +12,6 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -49,28 +48,14 @@ func redshiftStringAttribute(t *testing.T, s schema.Schema, name string) schema.
 	return a
 }
 
-// Optional and computed, with no replacement: a configuration that leaves the attribute out
-// plans the value already in state, which is what keeps a configuration written before these
-// attributes existed planning no changes once the provider reads `auth_type = "password"` back.
-func TestRedshiftAuthAttributesAreOptionalComputedAndNeverReplace(t *testing.T) {
-	ctx := context.Background()
+// Optional and computed: a configuration that leaves the attribute out plans the value already in
+// state. The planning tests below pin what that means for an upgrade, a change and a switch.
+func TestRedshiftAuthAttributesAreOptionalAndComputed(t *testing.T) {
 	s := redshiftSchema(t)
 	for _, name := range redshiftAuthAttributes {
 		a := redshiftStringAttribute(t, s, name)
 		if !a.Optional || !a.Computed {
 			t.Errorf("%s: Optional=%v Computed=%v, want both", name, a.Optional, a.Computed)
-		}
-		for _, m := range a.PlanModifiers {
-			var resp planmodifier.StringResponse
-			m.PlanModifyString(ctx, planmodifier.StringRequest{
-				Path:       path.Root(name),
-				StateValue: types.StringValue("before"),
-				PlanValue:  types.StringValue("after"),
-				State:      tfsdk.State{Schema: s, Raw: tftypes.NewValue(s.Type().TerraformType(ctx), map[string]tftypes.Value{})},
-			}, &resp)
-			if resp.RequiresReplace {
-				t.Errorf("%s: a change requires replacement, want an in-place update", name)
-			}
 		}
 	}
 }
@@ -139,77 +124,294 @@ var (
 
 func unknownString() tftypes.Value { return tftypes.NewValue(tftypes.String, tftypes.UnknownValue) }
 
-// redshiftUpdate runs Update with plan (the config is the plan, as no secret is involved) and
-// returns the request body the API received.
-func redshiftUpdate(t *testing.T, response string, plan map[string]tftypes.Value) map[string]any {
+const redshiftID = "3c6f1d2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d"
+
+// redshiftWithBase is the given attributes over the ones every Redshift configuration sets.
+func redshiftWithBase(set map[string]tftypes.Value) map[string]tftypes.Value {
+	m := map[string]tftypes.Value{
+		"host": str("example.abc123xyz.us-east-1.redshift.amazonaws.com"), "port": num(5439),
+		"db_name": str("analytics"),
+	}
+	for k, v := range set {
+		m[k] = v
+	}
+	return m
+}
+
+// redshiftState is stored credentials: the configuration's attributes plus what the API returned.
+func redshiftState(set map[string]tftypes.Value) map[string]tftypes.Value {
+	m := redshiftWithBase(map[string]tftypes.Value{
+		"id": str(redshiftID), "connection_type": str("redshift"), "storage_type": str("mc_managed"),
+		"created_time": str("2026-12-01T00:00:00Z"), "ssl_disabled": tftypes.NewValue(tftypes.Bool, false),
+		"ssl_skip_cert_verification": tftypes.NewValue(tftypes.Bool, false),
+		"ssl_verify_cert":            tftypes.NewValue(tftypes.Bool, false),
+		"ssl_verify_identity":        tftypes.NewValue(tftypes.Bool, false),
+	})
+	for k, v := range set {
+		m[k] = v
+	}
+	return m
+}
+
+// redshiftPlan is what Terraform plans for config over prior (nil to create): Terraform's proposed
+// new state (the configuration, with each computed attribute it leaves out taken from prior and
+// each write-only one null), then the provider's PlanResourceChange on top of it.
+func redshiftPlan(t *testing.T, prior, config map[string]tftypes.Value) (tftypes.Value, []*tftypes.AttributePath) {
 	t.Helper()
 	ctx := context.Background()
+	s := redshiftSchema(t)
+	typ := s.Type().TerraformType(ctx)
+	for name := range config {
+		if _, ok := s.Attributes[name]; !ok {
+			t.Fatalf("redshift_credentials has no attribute %q", name)
+		}
+	}
+	priorV := tftypes.NewValue(typ, nil)
+	if prior != nil {
+		priorV = object(typ, prior)
+	}
+	proposed := map[string]tftypes.Value{}
+	for name, a := range s.Attributes {
+		v, set := config[name]
+		switch {
+		case a.IsWriteOnly():
+		case set && !v.IsNull():
+			proposed[name] = v
+		case a.IsComputed() && prior != nil:
+			if pv, ok := prior[name]; ok {
+				proposed[name] = pv
+			}
+		}
+	}
+	dv := func(v tftypes.Value) *tfprotov6.DynamicValue {
+		d, err := tfprotov6.NewDynamicValue(typ, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &d
+	}
+	srv := redshiftServer(t)
+	resp, err := srv.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
+		TypeName: "montecarlo_redshift_credentials", PriorState: dv(priorV),
+		ProposedNewState: dv(object(typ, proposed)), Config: dv(object(typ, config)),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range resp.Diagnostics {
+		if d.Severity == tfprotov6.DiagnosticSeverityError {
+			t.Fatalf("plan: %s: %s", d.Summary, d.Detail)
+		}
+	}
+	planned, err := resp.PlannedState.Unmarshal(typ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return planned, resp.RequiresReplace
+}
+
+func redshiftServer(t *testing.T) tfprotov6.ProviderServer {
+	t.Helper()
+	srv, err := providerserver.NewProtocol6WithError(New()())()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.GetProviderSchema(context.Background(), &tfprotov6.GetProviderSchemaRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	return srv
+}
+
+func attributes(t *testing.T, v tftypes.Value) map[string]tftypes.Value {
+	t.Helper()
+	var m map[string]tftypes.Value
+	if err := v.As(&m); err != nil {
+		t.Fatal(err)
+	}
+	return m
+}
+
+// redshiftApply plans config over prior, then creates (prior nil) or updates with that plan the way
+// Terraform does, against an API answering response. It returns the plan and the request body.
+func redshiftApply(t *testing.T, prior, config map[string]tftypes.Value, response string) (map[string]tftypes.Value, map[string]any) {
+	t.Helper()
+	ctx := context.Background()
+	planned, _ := redshiftPlan(t, prior, config)
 	api := &apiRecorder{response: response}
 	r, empty := configured(t, NewRedshiftCredentialsResource, api.client(t))
 	typ := empty.Schema.Type().TerraformType(ctx)
-	base := map[string]tftypes.Value{
-		"id": str("3c6f1d2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d"), "host": str("example.abc123xyz.us-east-1.redshift.amazonaws.com"),
-		"port": num(5439), "db_name": str("analytics"),
+	plan := tfsdk.Plan{Schema: empty.Schema, Raw: planned}
+	cfg := tfsdk.Config{Schema: empty.Schema, Raw: object(typ, config)}
+	if prior == nil {
+		created := resource.CreateResponse{State: empty}
+		r.Create(ctx, resource.CreateRequest{Plan: plan, Config: cfg}, &created)
+		if created.Diagnostics.HasError() {
+			t.Fatalf("create: %v", created.Diagnostics)
+		}
+	} else {
+		state := tfsdk.State{Schema: empty.Schema, Raw: object(typ, prior)}
+		updated := resource.UpdateResponse{State: state}
+		r.Update(ctx, resource.UpdateRequest{Plan: plan, Config: cfg, State: state}, &updated)
+		if updated.Diagnostics.HasError() {
+			t.Fatalf("update: %v", updated.Diagnostics)
+		}
 	}
-	for k, v := range plan {
-		base[k] = v
-	}
-	state := tfsdk.State{Schema: empty.Schema, Raw: object(typ, base)}
-	updated := resource.UpdateResponse{State: state}
-	r.Update(ctx, resource.UpdateRequest{
-		Plan:   tfsdk.Plan{Schema: empty.Schema, Raw: object(typ, base)},
-		Config: tfsdk.Config{Schema: empty.Schema, Raw: object(typ, base)},
-		State:  state,
-	}, &updated)
-	if updated.Diagnostics.HasError() {
-		t.Fatalf("update: %v", updated.Diagnostics)
-	}
-	return api.body
+	return attributes(t, planned), api.body
 }
 
-// Terraform plans an optional, computed attribute the configuration leaves out as unknown on an
-// update. Unknown is sent as nothing, so the stored value stays: removing an attribute from the
-// configuration leaves it as it is, and never clears it with an empty string.
-func TestARedshiftUpdateSendsNoAuthAttributeTheConfigurationLeavesOut(t *testing.T) {
-	plan := map[string]tftypes.Value{"port": num(5440)}
-	for _, name := range redshiftAuthAttributes {
-		plan[name] = unknownString()
-	}
-	body := redshiftUpdate(t, redshiftAssumeRoleOut, plan)
-	for _, name := range redshiftAuthAttributes {
+func wantLeftOut(t *testing.T, body map[string]any, names ...string) {
+	t.Helper()
+	for _, name := range names {
 		if v, sent := body[name]; sent {
-			t.Errorf("update sent %s = %v, want it left out", name, v)
+			t.Errorf("sent %s = %v, want it left out", name, v)
 		}
 	}
 }
 
-// Switching mode sends the new mode alone. The API drops the fields of the mode it leaves, so
-// the role the configuration no longer names is not sent back alongside `iam`.
-func TestARedshiftUpdateToIAMSendsTheModeWithoutTheOldRole(t *testing.T) {
-	body := redshiftUpdate(t, redshiftIAMOut, map[string]tftypes.Value{
-		"auth_type":      str("iam"),
-		"assumable_role": unknownString(),
-		"external_id":    unknownString(),
-	})
-	if body["auth_type"] != "iam" {
-		t.Errorf("update sent auth_type %v, want iam", body["auth_type"])
-	}
-	for _, name := range []string{"assumable_role", "external_id", "password"} {
-		if v, sent := body[name]; sent {
-			t.Errorf("update sent %s = %v, want it left out", name, v)
+func wantSent(t *testing.T, body map[string]any, want map[string]any) {
+	t.Helper()
+	for name, w := range want {
+		if got, sent := body[name]; !sent || got != w {
+			t.Errorf("sent %s = %v (present: %v), want %v", name, got, sent, w)
 		}
 	}
 }
 
-// An unchanged external ID is sent as it is, not cleared, and keeps the credentials in place.
-func TestARedshiftUpdateSendsAnUnchangedExternalIDAsItIs(t *testing.T) {
-	body := redshiftUpdate(t, redshiftAssumeRoleOut, map[string]tftypes.Value{
-		"auth_type":      str("iam_assume_role"),
-		"assumable_role": str("arn:aws:iam::000000000000:role/example-role"),
-		"external_id":    str("example-external-id"),
+var (
+	exampleRole = str("arn:aws:iam::000000000000:role/example-role")
+	passwordCfg = map[string]tftypes.Value{
+		"user": str("monte_carlo"), "password_wo": str("not-a-real-password"), "password_wo_version": num(1),
+	}
+)
+
+func with(base map[string]tftypes.Value, set map[string]tftypes.Value) map[string]tftypes.Value {
+	m := map[string]tftypes.Value{}
+	for k, v := range base {
+		m[k] = v
+	}
+	for k, v := range set {
+		m[k] = v
+	}
+	return m
+}
+
+// A configuration written before auth_type existed, against the state the previous provider left
+// (no auth attributes at all) or the state after the first refresh (auth_type read back as
+// password), plans no change.
+func TestARedshiftConfigurationWrittenBeforeAuthTypePlansNoChange(t *testing.T) {
+	config := redshiftWithBase(passwordCfg)
+	for name, prior := range map[string]map[string]tftypes.Value{
+		"state from the previous provider": redshiftState(with(passwordCfg, map[string]tftypes.Value{"password_wo": nullString()})),
+		"state after a refresh": redshiftState(with(passwordCfg, map[string]tftypes.Value{
+			"password_wo": nullString(), "auth_type": str("password"),
+		})),
+	} {
+		t.Run(name, func(t *testing.T) {
+			planned, replace := redshiftPlan(t, prior, config)
+			typ := redshiftSchema(t).Type().TerraformType(context.Background())
+			if diff, err := object(typ, prior).Diff(planned); err != nil || len(diff) != 0 {
+				t.Errorf("planned a change: %v %v", diff, err)
+			}
+			if len(replace) != 0 {
+				t.Errorf("planned a replacement of %v", replace)
+			}
+		})
+	}
+}
+
+var assumeRoleState = redshiftState(map[string]tftypes.Value{
+	"user": str("monte_carlo"), "auth_type": str("iam_assume_role"), "assumable_role": exampleRole,
+	"external_id": str("example-external-id"), "aws_region": str("eu-west-1"),
+	"workgroup_name": str("example-workgroup"),
+})
+
+var assumeRoleCfg = redshiftWithBase(map[string]tftypes.Value{
+	"user": str("monte_carlo"), "auth_type": str("iam_assume_role"), "assumable_role": exampleRole,
+	"external_id": str("example-external-id"), "aws_region": str("eu-west-1"),
+	"workgroup_name": str("example-workgroup"),
+})
+
+// A new external ID updates the credentials in place and is sent as configured.
+func TestChangingTheRedshiftExternalIDUpdatesInPlace(t *testing.T) {
+	config := with(assumeRoleCfg, map[string]tftypes.Value{"external_id": str("another-external-id")})
+	if _, replace := redshiftPlan(t, assumeRoleState, config); len(replace) != 0 {
+		t.Fatalf("planned a replacement of %v", replace)
+	}
+	_, body := redshiftApply(t, assumeRoleState, config, redshiftAssumeRoleOut)
+	wantSent(t, body, map[string]any{"external_id": "another-external-id"})
+}
+
+// An external ID left as it is, beside another change, is sent as it is rather than cleared.
+func TestAnUnchangedRedshiftExternalIDIsSentAsItIs(t *testing.T) {
+	config := with(assumeRoleCfg, map[string]tftypes.Value{"port": num(5440)})
+	_, body := redshiftApply(t, assumeRoleState, config, redshiftAssumeRoleOut)
+	wantSent(t, body, map[string]any{"external_id": "example-external-id", "port": float64(5440)})
+}
+
+// Removing auth attributes from the configuration, beside another change, plans them unknown and
+// sends none of them: the stored values stay, and nothing is sent as an empty string.
+func TestRemovingRedshiftAuthAttributesFromTheConfigurationSendsNone(t *testing.T) {
+	config := redshiftWithBase(map[string]tftypes.Value{"user": str("monte_carlo"), "port": num(5440)})
+	planned, body := redshiftApply(t, assumeRoleState, config, redshiftAssumeRoleOut)
+	for _, name := range redshiftAuthAttributes {
+		if planned[name].IsKnown() {
+			t.Errorf("planned %s = %v, want unknown", name, planned[name])
+		}
+	}
+	wantLeftOut(t, body, redshiftAuthAttributes...)
+}
+
+// Switching to iam with the role removed from the configuration plans the role unknown, so the
+// update sends the new mode without the old role. The API drops the fields of the mode it leaves.
+func TestSwitchingRedshiftCredentialsToIAMSendsTheModeWithoutTheOldRole(t *testing.T) {
+	config := redshiftWithBase(map[string]tftypes.Value{"auth_type": str("iam"), "aws_region": str("eu-west-1")})
+	planned, body := redshiftApply(t, assumeRoleState, config, redshiftIAMOut)
+	for _, name := range []string{"assumable_role", "external_id"} {
+		if planned[name].IsKnown() {
+			t.Errorf("planned %s = %v, want unknown", name, planned[name])
+		}
+	}
+	wantSent(t, body, map[string]any{"auth_type": "iam"})
+	wantLeftOut(t, body, "assumable_role", "external_id", "password")
+}
+
+// Switching back to password takes auth_type set explicitly, with the password; the IAM fields the
+// configuration no longer names are not sent.
+func TestSwitchingRedshiftCredentialsToPasswordSendsTheModeAndThePassword(t *testing.T) {
+	iamState := redshiftState(map[string]tftypes.Value{
+		"auth_type": str("iam"), "aws_region": str("us-east-1"), "cluster_identifier": str("example"),
 	})
-	if body["external_id"] != "example-external-id" {
-		t.Errorf("update sent external_id %v, want the configured one", body["external_id"])
+	config := redshiftWithBase(with(passwordCfg, map[string]tftypes.Value{"auth_type": str("password")}))
+	_, body := redshiftApply(t, iamState, config, redshiftPasswordOut)
+	wantSent(t, body, map[string]any{"auth_type": "password", "password": "not-a-real-password", "user": "monte_carlo"})
+	wantLeftOut(t, body, "aws_region", "cluster_identifier", "assumable_role", "external_id")
+}
+
+// Creating sends what the configuration sets for its mode and nothing it leaves out.
+func TestCreatingRedshiftCredentialsInEachAuthMode(t *testing.T) {
+	for _, tc := range []struct {
+		name, response string
+		config         map[string]tftypes.Value
+		sent           map[string]any
+		leftOut        []string
+	}{
+		{"password, with no auth_type", redshiftPasswordOut, redshiftWithBase(passwordCfg),
+			map[string]any{"user": "monte_carlo", "password": "not-a-real-password"},
+			redshiftAuthAttributes},
+		{"iam", redshiftIAMOut, redshiftWithBase(map[string]tftypes.Value{
+			"auth_type": str("iam"), "aws_region": str("us-east-1"), "cluster_identifier": str("example"),
+		}), map[string]any{"auth_type": "iam", "aws_region": "us-east-1", "cluster_identifier": "example"},
+			[]string{"user", "password", "assumable_role", "external_id", "workgroup_name"}},
+		{"iam_assume_role", redshiftAssumeRoleOut, assumeRoleCfg, map[string]any{
+			"auth_type": "iam_assume_role", "assumable_role": "arn:aws:iam::000000000000:role/example-role",
+			"external_id": "example-external-id", "aws_region": "eu-west-1", "workgroup_name": "example-workgroup",
+		}, []string{"password", "cluster_identifier"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, body := redshiftApply(t, nil, tc.config, tc.response)
+			wantSent(t, body, tc.sent)
+			wantLeftOut(t, body, tc.leftOut...)
+		})
 	}
 }
 
@@ -277,14 +479,7 @@ func validateRedshiftConfig(t *testing.T, set map[string]tftypes.Value) []*tfpro
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := providerserver.NewProtocol6WithError(New()())()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := srv.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{}); err != nil {
-		t.Fatal(err)
-	}
-	resp, err := srv.ValidateResourceConfig(ctx, &tfprotov6.ValidateResourceConfigRequest{
+	resp, err := redshiftServer(t).ValidateResourceConfig(ctx, &tfprotov6.ValidateResourceConfigRequest{
 		TypeName: "montecarlo_redshift_credentials", Config: &cfg,
 		ClientCapabilities: &tfprotov6.ValidateResourceConfigClientCapabilities{WriteOnlyAttributesAllowed: true},
 	})
@@ -298,6 +493,22 @@ func validateRedshiftConfig(t *testing.T, set map[string]tftypes.Value) []*tfpro
 		}
 	}
 	return errs
+}
+
+// An auth type that does not exist, or a role that is not an IAM role ARN, fails validation.
+func TestRedshiftConfigValidationRefusesAnUnknownModeAndAMalformedRole(t *testing.T) {
+	for name, set := range map[string]map[string]tftypes.Value{
+		"an unknown auth_type": {"auth_type": str("oauth")},
+		"a role that is not an IAM role ARN": {
+			"auth_type": str("iam_assume_role"), "assumable_role": str("monte-carlo-redshift"),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if errs := validateRedshiftConfig(t, set); len(errs) == 0 {
+				t.Error("config validates, want an error")
+			}
+		})
+	}
 }
 
 // The provider does not refuse combinations no mode accepts, such as a role with `iam` or both a
