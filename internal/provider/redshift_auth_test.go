@@ -223,7 +223,7 @@ func redshiftServer(t *testing.T) tfprotov6.ProviderServer {
 	return srv
 }
 
-func attributes(t *testing.T, v tftypes.Value) map[string]tftypes.Value {
+func redshiftAttributes(t *testing.T, v tftypes.Value) map[string]tftypes.Value {
 	t.Helper()
 	var m map[string]tftypes.Value
 	if err := v.As(&m); err != nil {
@@ -257,10 +257,10 @@ func redshiftApply(t *testing.T, prior, config map[string]tftypes.Value, respons
 			t.Fatalf("update: %v", updated.Diagnostics)
 		}
 	}
-	return attributes(t, planned), api.body
+	return redshiftAttributes(t, planned), api.body
 }
 
-func wantLeftOut(t *testing.T, body map[string]any, names ...string) {
+func redshiftWantLeftOut(t *testing.T, body map[string]any, names ...string) {
 	t.Helper()
 	for _, name := range names {
 		if v, sent := body[name]; sent {
@@ -269,7 +269,7 @@ func wantLeftOut(t *testing.T, body map[string]any, names ...string) {
 	}
 }
 
-func wantSent(t *testing.T, body map[string]any, want map[string]any) {
+func redshiftWantSent(t *testing.T, body map[string]any, want map[string]any) {
 	t.Helper()
 	for name, w := range want {
 		if got, sent := body[name]; !sent || got != w {
@@ -279,13 +279,13 @@ func wantSent(t *testing.T, body map[string]any, want map[string]any) {
 }
 
 var (
-	exampleRole = str("arn:aws:iam::000000000000:role/example-role")
-	passwordCfg = map[string]tftypes.Value{
+	redshiftRole        = str("arn:aws:iam::000000000000:role/example-role")
+	redshiftPasswordCfg = map[string]tftypes.Value{
 		"user": str("monte_carlo"), "password_wo": str("not-a-real-password"), "password_wo_version": num(1),
 	}
 )
 
-func with(base map[string]tftypes.Value, set map[string]tftypes.Value) map[string]tftypes.Value {
+func redshiftWith(base map[string]tftypes.Value, set map[string]tftypes.Value) map[string]tftypes.Value {
 	m := map[string]tftypes.Value{}
 	for k, v := range base {
 		m[k] = v
@@ -300,10 +300,10 @@ func with(base map[string]tftypes.Value, set map[string]tftypes.Value) map[strin
 // (no auth attributes at all) or the state after the first refresh (auth_type read back as
 // password), plans no change.
 func TestARedshiftConfigurationWrittenBeforeAuthTypePlansNoChange(t *testing.T) {
-	config := redshiftWithBase(passwordCfg)
+	config := redshiftWithBase(redshiftPasswordCfg)
 	for name, prior := range map[string]map[string]tftypes.Value{
-		"state from the previous provider": redshiftState(with(passwordCfg, map[string]tftypes.Value{"password_wo": nullString()})),
-		"state after a refresh": redshiftState(with(passwordCfg, map[string]tftypes.Value{
+		"state from the previous provider": redshiftState(redshiftWith(redshiftPasswordCfg, map[string]tftypes.Value{"password_wo": nullString()})),
+		"state after a refresh": redshiftState(redshiftWith(redshiftPasswordCfg, map[string]tftypes.Value{
 			"password_wo": nullString(), "auth_type": str("password"),
 		})),
 	} {
@@ -320,60 +320,60 @@ func TestARedshiftConfigurationWrittenBeforeAuthTypePlansNoChange(t *testing.T) 
 	}
 }
 
-var assumeRoleState = redshiftState(map[string]tftypes.Value{
-	"user": str("monte_carlo"), "auth_type": str("iam_assume_role"), "assumable_role": exampleRole,
+var redshiftAssumeRoleState = redshiftState(map[string]tftypes.Value{
+	"user": str("monte_carlo"), "auth_type": str("iam_assume_role"), "assumable_role": redshiftRole,
 	"external_id": str("example-external-id"), "aws_region": str("eu-west-1"),
 	"workgroup_name": str("example-workgroup"),
 })
 
-var assumeRoleCfg = redshiftWithBase(map[string]tftypes.Value{
-	"user": str("monte_carlo"), "auth_type": str("iam_assume_role"), "assumable_role": exampleRole,
+var redshiftAssumeRoleCfg = redshiftWithBase(map[string]tftypes.Value{
+	"user": str("monte_carlo"), "auth_type": str("iam_assume_role"), "assumable_role": redshiftRole,
 	"external_id": str("example-external-id"), "aws_region": str("eu-west-1"),
 	"workgroup_name": str("example-workgroup"),
 })
 
 // A new external ID updates the credentials in place and is sent as configured.
 func TestChangingTheRedshiftExternalIDUpdatesInPlace(t *testing.T) {
-	config := with(assumeRoleCfg, map[string]tftypes.Value{"external_id": str("another-external-id")})
-	if _, replace := redshiftPlan(t, assumeRoleState, config); len(replace) != 0 {
+	config := redshiftWith(redshiftAssumeRoleCfg, map[string]tftypes.Value{"external_id": str("another-external-id")})
+	if _, replace := redshiftPlan(t, redshiftAssumeRoleState, config); len(replace) != 0 {
 		t.Fatalf("planned a replacement of %v", replace)
 	}
-	_, body := redshiftApply(t, assumeRoleState, config, redshiftAssumeRoleOut)
-	wantSent(t, body, map[string]any{"external_id": "another-external-id"})
+	_, body := redshiftApply(t, redshiftAssumeRoleState, config, redshiftAssumeRoleOut)
+	redshiftWantSent(t, body, map[string]any{"external_id": "another-external-id"})
 }
 
 // An external ID left as it is, beside another change, is sent as it is rather than cleared.
 func TestAnUnchangedRedshiftExternalIDIsSentAsItIs(t *testing.T) {
-	config := with(assumeRoleCfg, map[string]tftypes.Value{"port": num(5440)})
-	_, body := redshiftApply(t, assumeRoleState, config, redshiftAssumeRoleOut)
-	wantSent(t, body, map[string]any{"external_id": "example-external-id", "port": float64(5440)})
+	config := redshiftWith(redshiftAssumeRoleCfg, map[string]tftypes.Value{"port": num(5440)})
+	_, body := redshiftApply(t, redshiftAssumeRoleState, config, redshiftAssumeRoleOut)
+	redshiftWantSent(t, body, map[string]any{"external_id": "example-external-id", "port": float64(5440)})
 }
 
 // Removing auth attributes from the configuration, beside another change, plans them unknown and
 // sends none of them: the stored values stay, and nothing is sent as an empty string.
 func TestRemovingRedshiftAuthAttributesFromTheConfigurationSendsNone(t *testing.T) {
 	config := redshiftWithBase(map[string]tftypes.Value{"user": str("monte_carlo"), "port": num(5440)})
-	planned, body := redshiftApply(t, assumeRoleState, config, redshiftAssumeRoleOut)
+	planned, body := redshiftApply(t, redshiftAssumeRoleState, config, redshiftAssumeRoleOut)
 	for _, name := range redshiftAuthAttributes {
 		if planned[name].IsKnown() {
 			t.Errorf("planned %s = %v, want unknown", name, planned[name])
 		}
 	}
-	wantLeftOut(t, body, redshiftAuthAttributes...)
+	redshiftWantLeftOut(t, body, redshiftAuthAttributes...)
 }
 
 // Switching to iam with the role removed from the configuration plans the role unknown, so the
 // update sends the new mode without the old role. The API drops the fields of the mode it leaves.
 func TestSwitchingRedshiftCredentialsToIAMSendsTheModeWithoutTheOldRole(t *testing.T) {
 	config := redshiftWithBase(map[string]tftypes.Value{"auth_type": str("iam"), "aws_region": str("eu-west-1")})
-	planned, body := redshiftApply(t, assumeRoleState, config, redshiftIAMOut)
+	planned, body := redshiftApply(t, redshiftAssumeRoleState, config, redshiftIAMOut)
 	for _, name := range []string{"assumable_role", "external_id"} {
 		if planned[name].IsKnown() {
 			t.Errorf("planned %s = %v, want unknown", name, planned[name])
 		}
 	}
-	wantSent(t, body, map[string]any{"auth_type": "iam"})
-	wantLeftOut(t, body, "assumable_role", "external_id", "password")
+	redshiftWantSent(t, body, map[string]any{"auth_type": "iam"})
+	redshiftWantLeftOut(t, body, "assumable_role", "external_id", "password")
 }
 
 // Switching back to password takes auth_type set explicitly, with the password; the IAM fields the
@@ -382,10 +382,10 @@ func TestSwitchingRedshiftCredentialsToPasswordSendsTheModeAndThePassword(t *tes
 	iamState := redshiftState(map[string]tftypes.Value{
 		"auth_type": str("iam"), "aws_region": str("us-east-1"), "cluster_identifier": str("example"),
 	})
-	config := redshiftWithBase(with(passwordCfg, map[string]tftypes.Value{"auth_type": str("password")}))
+	config := redshiftWithBase(redshiftWith(redshiftPasswordCfg, map[string]tftypes.Value{"auth_type": str("password")}))
 	_, body := redshiftApply(t, iamState, config, redshiftPasswordOut)
-	wantSent(t, body, map[string]any{"auth_type": "password", "password": "not-a-real-password", "user": "monte_carlo"})
-	wantLeftOut(t, body, "aws_region", "cluster_identifier", "assumable_role", "external_id")
+	redshiftWantSent(t, body, map[string]any{"auth_type": "password", "password": "not-a-real-password", "user": "monte_carlo"})
+	redshiftWantLeftOut(t, body, "aws_region", "cluster_identifier", "assumable_role", "external_id")
 }
 
 // Creating sends what the configuration sets for its mode and nothing it leaves out.
@@ -396,22 +396,22 @@ func TestCreatingRedshiftCredentialsInEachAuthMode(t *testing.T) {
 		sent           map[string]any
 		leftOut        []string
 	}{
-		{"password, with no auth_type", redshiftPasswordOut, redshiftWithBase(passwordCfg),
+		{"password, with no auth_type", redshiftPasswordOut, redshiftWithBase(redshiftPasswordCfg),
 			map[string]any{"user": "monte_carlo", "password": "not-a-real-password"},
 			redshiftAuthAttributes},
 		{"iam", redshiftIAMOut, redshiftWithBase(map[string]tftypes.Value{
 			"auth_type": str("iam"), "aws_region": str("us-east-1"), "cluster_identifier": str("example"),
 		}), map[string]any{"auth_type": "iam", "aws_region": "us-east-1", "cluster_identifier": "example"},
 			[]string{"user", "password", "assumable_role", "external_id", "workgroup_name"}},
-		{"iam_assume_role", redshiftAssumeRoleOut, assumeRoleCfg, map[string]any{
+		{"iam_assume_role", redshiftAssumeRoleOut, redshiftAssumeRoleCfg, map[string]any{
 			"auth_type": "iam_assume_role", "assumable_role": "arn:aws:iam::000000000000:role/example-role",
 			"external_id": "example-external-id", "aws_region": "eu-west-1", "workgroup_name": "example-workgroup",
 		}, []string{"password", "cluster_identifier"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, body := redshiftApply(t, nil, tc.config, tc.response)
-			wantSent(t, body, tc.sent)
-			wantLeftOut(t, body, tc.leftOut...)
+			redshiftWantSent(t, body, tc.sent)
+			redshiftWantLeftOut(t, body, tc.leftOut...)
 		})
 	}
 }
