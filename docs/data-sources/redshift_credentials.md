@@ -23,8 +23,8 @@ Redshift credentials are the login Monte Carlo stores for Redshift connections t
 
 - `assumable_role` (String) ARN of the IAM role in your AWS account to assume. Required with `iam_assume_role`, and refused with `password` and `iam`. Null unless set.
 - `auth_type` (String) How Monte Carlo signs in. `password` uses `user` and `password`. `iam` uses the collection agent's own AWS role, and needs a deployment with an AWS collection agent. `iam_assume_role` assumes `assumable_role` first.
-- `aws_region` (String) AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Null unless set.
-- `cluster_identifier` (String) Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Null unless set.
+- `aws_region` (String) AWS region of the cluster or workgroup, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift endpoint or a Redshift-managed VPC endpoint. Set it for any other host, such as a PrivateLink or DNS alias host. Null unless set.
+- `cluster_identifier` (String) Provisioned cluster identifier, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift endpoint. Set it, or `workgroup_name`, for a VPC endpoint, PrivateLink or DNS alias host. Cannot be combined with `workgroup_name`. Null unless set.
 - `connection_type` (String) The connection type the credentials are for, such as `snowflake`. Fixed once created.
 - `created_time` (String) When the credentials were created.
 - `db_name` (String) Redshift database to connect to.
@@ -39,4 +39,4 @@ Redshift credentials are the login Monte Carlo stores for Redshift connections t
 - `ssl_verify_identity` (Boolean) Check the certificate and that it names the host. Null when unset.
 - `storage_type` (String) Where the secret lives. Fixed once created.
 - `user` (String) Database user Monte Carlo signs in as. Required with `password`. Optional with `iam` and `iam_assume_role`: without one, Monte Carlo signs in as the IAM identity. Null when none is set.
-- `workgroup_name` (String) Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Null unless set.
+- `workgroup_name` (String) Redshift Serverless workgroup name, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift Serverless endpoint. Set it, or `cluster_identifier`, for a VPC endpoint, PrivateLink or DNS alias host. Cannot be combined with `cluster_identifier`. Null unless set.

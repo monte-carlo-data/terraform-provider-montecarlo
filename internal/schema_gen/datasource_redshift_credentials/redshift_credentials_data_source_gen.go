@@ -24,13 +24,13 @@ func RedshiftCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"aws_region": schema.StringAttribute{
 				Computed:            true,
-				Description:         "AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Null unless set.",
-				MarkdownDescription: "AWS region of the cluster or workgroup, for an IAM mode. Omit it to derive it from `host`. Null unless set.",
+				Description:         "AWS region of the cluster or workgroup, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift endpoint or a Redshift-managed VPC endpoint. Set it for any other host, such as a PrivateLink or DNS alias host. Null unless set.",
+				MarkdownDescription: "AWS region of the cluster or workgroup, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift endpoint or a Redshift-managed VPC endpoint. Set it for any other host, such as a PrivateLink or DNS alias host. Null unless set.",
 			},
 			"cluster_identifier": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Null unless set.",
-				MarkdownDescription: "Provisioned cluster identifier, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `workgroup_name`. Null unless set.",
+				Description:         "Provisioned cluster identifier, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift endpoint. Set it, or `workgroup_name`, for a VPC endpoint, PrivateLink or DNS alias host. Cannot be combined with `workgroup_name`. Null unless set.",
+				MarkdownDescription: "Provisioned cluster identifier, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift endpoint. Set it, or `workgroup_name`, for a VPC endpoint, PrivateLink or DNS alias host. Cannot be combined with `workgroup_name`. Null unless set.",
 			},
 			"connection_type": schema.StringAttribute{
 				Computed:            true,
@@ -109,8 +109,8 @@ func RedshiftCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"workgroup_name": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Null unless set.",
-				MarkdownDescription: "Redshift Serverless workgroup name, for an IAM mode. Omit it to derive it from `host`. Cannot be combined with `cluster_identifier`. Null unless set.",
+				Description:         "Redshift Serverless workgroup name, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift Serverless endpoint. Set it, or `cluster_identifier`, for a VPC endpoint, PrivateLink or DNS alias host. Cannot be combined with `cluster_identifier`. Null unless set.",
+				MarkdownDescription: "Redshift Serverless workgroup name, for an IAM mode. When unset, it is derived from `host` if that is a standard Redshift Serverless endpoint. Set it, or `cluster_identifier`, for a VPC endpoint, PrivateLink or DNS alias host. Cannot be combined with `cluster_identifier`. Null unless set.",
 			},
 		},
 		Description:         "Redshift credentials are the login Monte Carlo stores for Redshift connections to use. The password is never returned.",
