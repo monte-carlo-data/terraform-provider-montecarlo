@@ -48,8 +48,9 @@ func redshiftStringAttribute(t *testing.T, s schema.Schema, name string) schema.
 	return a
 }
 
-// Optional and computed: a configuration that leaves the attribute out plans the value already in
-// state. The planning tests below pin what that means for an upgrade, a change and a switch.
+// Optional and computed, with no plan modifier: a configuration that leaves the attribute out plans
+// the value in state only when nothing else changes. On an update that changes something else, it
+// plans unknown and the update leaves it out. The planning tests below pin both cases.
 func TestRedshiftAuthAttributesAreOptionalAndComputed(t *testing.T) {
 	s := redshiftSchema(t)
 	for _, name := range redshiftAuthAttributes {
