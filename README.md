@@ -145,6 +145,19 @@ exist in your store already, holding the JSON schema documented for its connecti
 the agent has to be able to read it. See
 [self-hosted credentials](https://docs.getmontecarlo.com/docs/self-hosted-credentials) for both.
 
+The code repositories Monte Carlo reads pull requests from. GitHub, GitLab and Bitbucket
+integrations are connected in the Monte Carlo app, because the code host's authorization needs
+a browser; their settings resources then choose what each one covers, keyed on the integration's
+id. Destroying a settings resource restores its defaults and leaves the integration connected:
+
+| Resource | Manages |
+|----------|---------|
+| `montecarlo_azure_devops_code_repository_integration` | An Azure DevOps integration, connected with a personal access token. |
+| `montecarlo_azure_devops_code_repository_settings` | The Azure DevOps projects and repositories an integration reads pull requests from. |
+| `montecarlo_bitbucket_code_repository_settings` | The Bitbucket repositories an integration reads pull requests from. |
+| `montecarlo_github_code_repository_settings` | Whether Monte Carlo comments impact analysis on a GitHub integration's pull requests. |
+| `montecarlo_gitlab_code_repository_settings` | The GitLab groups and projects an integration reads merge requests from, and its impact analysis setting. |
+
 Data sources read something already registered. Each is looked up by its own id attribute —
 not by `id`, which is computed:
 
@@ -195,6 +208,10 @@ not by `id`, which is computed:
 | `montecarlo_self_hosted_gcp_credentials` | `credentials_id` |
 | `montecarlo_self_hosted_env_var_credentials` | `credentials_id` |
 | `montecarlo_self_hosted_file_credentials` | `credentials_id` |
+| `montecarlo_azure_devops_code_repository_integration` | `integration_id` |
+| `montecarlo_bitbucket_code_repository_integration` | `integration_id` |
+| `montecarlo_github_code_repository_integration` | `integration_id` |
+| `montecarlo_gitlab_code_repository_integration` | `integration_id` |
 
 `terraform providers schema -json` lists every attribute of every resource and data source
 above, with its description.
@@ -313,4 +330,8 @@ The self-hosted credentials resources differ only in where the secret is read fr
 one reads across to the others. Databricks takes a metadata and a query connection on the same
 warehouse, so one example covers both of its credentials resources
 ([`montecarlo_databricks_metastore_sql_warehouse_credentials`](examples/resources/montecarlo_databricks_metastore_sql_warehouse_credentials)).
+For a code repository, the
+[`montecarlo_azure_devops_code_repository_integration`](examples/resources/montecarlo_azure_devops_code_repository_integration)
+example connects an integration and chooses its projects in one configuration; the settings
+examples for the other code hosts import what was chosen in the app before changing it.
 A resource with no directory here has no example yet.
