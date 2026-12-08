@@ -38,6 +38,14 @@ func (r *redshiftCredentialsResource) Schema(ctx context.Context, _ resource.Sch
 	useStateForUnknown(s.Attributes, "redshift_credentials.created_time", &resp.Diagnostics)
 	useStateForUnknown(s.Attributes, "redshift_credentials.id", &resp.Diagnostics)
 	useStateForUnknown(s.Attributes, "redshift_credentials.storage_type", &resp.Diagnostics)
+	// The update clears these when it sends null, so dropping one from the config plans null rather than keeping what state holds.
+	clearOnNull(s.Attributes, "redshift_credentials.aws_region", &resp.Diagnostics)
+	clearOnNull(s.Attributes, "redshift_credentials.cluster_identifier", &resp.Diagnostics)
+	clearOnNull(s.Attributes, "redshift_credentials.external_id", &resp.Diagnostics)
+	clearOnNull(s.Attributes, "redshift_credentials.ssl_ca_data", &resp.Diagnostics)
+	clearOnNull(s.Attributes, "redshift_credentials.ssl_disabled", &resp.Diagnostics)
+	clearOnNull(s.Attributes, "redshift_credentials.ssl_skip_cert_verification", &resp.Diagnostics)
+	clearOnNull(s.Attributes, "redshift_credentials.workgroup_name", &resp.Diagnostics)
 	resp.Schema = s
 }
 
@@ -153,15 +161,21 @@ func (r *redshiftCredentialsResource) Update(ctx context.Context, req resource.U
 	}
 	if !plan.AwsRegion.IsNull() && !plan.AwsRegion.IsUnknown() {
 		body.SetAwsRegion(plan.AwsRegion.ValueString())
+	} else if plan.AwsRegion.IsNull() && !state.AwsRegion.IsNull() {
+		body.SetAwsRegionNil()
 	}
 	if !plan.ClusterIdentifier.IsNull() && !plan.ClusterIdentifier.IsUnknown() {
 		body.SetClusterIdentifier(plan.ClusterIdentifier.ValueString())
+	} else if plan.ClusterIdentifier.IsNull() && !state.ClusterIdentifier.IsNull() {
+		body.SetClusterIdentifierNil()
 	}
 	if !plan.DbName.IsNull() && !plan.DbName.IsUnknown() {
 		body.SetDbName(plan.DbName.ValueString())
 	}
 	if !plan.ExternalId.IsNull() && !plan.ExternalId.IsUnknown() {
 		body.SetExternalId(plan.ExternalId.ValueString())
+	} else if plan.ExternalId.IsNull() && !state.ExternalId.IsNull() {
+		body.SetExternalIdNil()
 	}
 	if !plan.Host.IsNull() && !plan.Host.IsUnknown() {
 		body.SetHost(plan.Host.ValueString())
@@ -174,12 +188,18 @@ func (r *redshiftCredentialsResource) Update(ctx context.Context, req resource.U
 	}
 	if !plan.SslCaData.IsNull() && !plan.SslCaData.IsUnknown() {
 		body.SetSslCaData(plan.SslCaData.ValueString())
+	} else if plan.SslCaData.IsNull() && !state.SslCaData.IsNull() {
+		body.SetSslCaDataNil()
 	}
 	if !plan.SslDisabled.IsNull() && !plan.SslDisabled.IsUnknown() {
 		body.SetSslDisabled(plan.SslDisabled.ValueBool())
+	} else if plan.SslDisabled.IsNull() && !state.SslDisabled.IsNull() {
+		body.SetSslDisabledNil()
 	}
 	if !plan.SslSkipCertVerification.IsNull() && !plan.SslSkipCertVerification.IsUnknown() {
 		body.SetSslSkipCertVerification(plan.SslSkipCertVerification.ValueBool())
+	} else if plan.SslSkipCertVerification.IsNull() && !state.SslSkipCertVerification.IsNull() {
+		body.SetSslSkipCertVerificationNil()
 	}
 	if !plan.SslVerifyCert.IsNull() && !plan.SslVerifyCert.IsUnknown() {
 		body.SetSslVerifyCert(plan.SslVerifyCert.ValueBool())
@@ -192,6 +212,8 @@ func (r *redshiftCredentialsResource) Update(ctx context.Context, req resource.U
 	}
 	if !plan.WorkgroupName.IsNull() && !plan.WorkgroupName.IsUnknown() {
 		body.SetWorkgroupName(plan.WorkgroupName.ValueString())
+	} else if plan.WorkgroupName.IsNull() && !state.WorkgroupName.IsNull() {
+		body.SetWorkgroupNameNil()
 	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.RedshiftCredentialsOut, *http.Response, error) {

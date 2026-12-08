@@ -48,9 +48,10 @@ func redshiftStringAttribute(t *testing.T, s schema.Schema, name string) schema.
 	return a
 }
 
-// Optional and computed, with no plan modifier: a configuration that leaves the attribute out plans
-// the value in state only when nothing else changes. On an update that changes something else, it
-// plans unknown and the update leaves it out. The planning tests below pin both cases.
+// Optional and computed. A configuration that leaves auth_type or assumable_role out plans the value
+// in state when nothing else changes, and unknown, left out of the update, when something else does.
+// The update clears external_id, aws_region, cluster_identifier and workgroup_name on null, so
+// leaving one of those out plans null and sends null. The planning tests below pin both cases.
 func TestRedshiftAuthAttributesAreOptionalAndComputed(t *testing.T) {
 	s := redshiftSchema(t)
 	for _, name := range redshiftAuthAttributes {
@@ -125,6 +126,8 @@ var (
 
 func unknownString() tftypes.Value { return tftypes.NewValue(tftypes.String, tftypes.UnknownValue) }
 
+func nullBool() tftypes.Value { return tftypes.NewValue(tftypes.Bool, nil) }
+
 const redshiftID = "3c6f1d2a-8b4e-4f7a-9c0d-1e2f3a4b5c6d"
 
 // redshiftWithBase is the given attributes over the ones every Redshift configuration sets.
@@ -140,13 +143,13 @@ func redshiftWithBase(set map[string]tftypes.Value) map[string]tftypes.Value {
 }
 
 // redshiftState is stored credentials: the configuration's attributes plus what the API returned.
+// The API returns null for an SSL option nobody set, as redshiftOut does.
 func redshiftState(set map[string]tftypes.Value) map[string]tftypes.Value {
 	m := redshiftWithBase(map[string]tftypes.Value{
 		"id": str(redshiftID), "connection_type": str("redshift"), "storage_type": str("mc_managed"),
-		"created_time": str("2026-12-01T00:00:00Z"), "ssl_disabled": tftypes.NewValue(tftypes.Bool, false),
-		"ssl_skip_cert_verification": tftypes.NewValue(tftypes.Bool, false),
-		"ssl_verify_cert":            tftypes.NewValue(tftypes.Bool, false),
-		"ssl_verify_identity":        tftypes.NewValue(tftypes.Bool, false),
+		"created_time": str("2026-12-01T00:00:00Z"), "ssl_disabled": nullBool(),
+		"ssl_skip_cert_verification": nullBool(), "ssl_verify_cert": nullBool(),
+		"ssl_verify_identity": nullBool(),
 	})
 	for k, v := range set {
 		m[k] = v
@@ -349,43 +352,84 @@ func TestAnUnchangedRedshiftExternalIDIsSentAsItIs(t *testing.T) {
 	redshiftWantSent(t, body, map[string]any{"external_id": "example-external-id", "port": float64(5440)})
 }
 
-// Removing auth attributes from the configuration, beside another change, plans them unknown and
-// sends none of them: the stored values stay, and nothing is sent as an empty string.
-func TestRemovingRedshiftAuthAttributesFromTheConfigurationSendsNone(t *testing.T) {
+// Removing auth attributes from the configuration, beside another change, clears the ones the
+// update clears on null: each one state holds plans null and is sent as null. auth_type and
+// assumable_role plan unknown and are left out, so the stored mode and role stay. cluster_identifier,
+// which state does not hold, is left out too. Nothing is sent as an empty string.
+func TestRemovingRedshiftAuthAttributesFromTheConfigurationClearsTheOnesTheUpdateClears(t *testing.T) {
 	config := redshiftWithBase(map[string]tftypes.Value{"user": str("monte_carlo"), "port": num(5440)})
 	planned, body := redshiftApply(t, redshiftAssumeRoleState, config, redshiftAssumeRoleOut)
-	for _, name := range redshiftAuthAttributes {
+	for _, name := range []string{"external_id", "aws_region", "workgroup_name"} {
+		if !planned[name].IsNull() {
+			t.Errorf("planned %s = %v, want null", name, planned[name])
+		}
+	}
+	for _, name := range []string{"auth_type", "assumable_role", "cluster_identifier"} {
 		if planned[name].IsKnown() {
 			t.Errorf("planned %s = %v, want unknown", name, planned[name])
 		}
 	}
-	redshiftWantLeftOut(t, body, redshiftAuthAttributes...)
+	redshiftWantSent(t, body, map[string]any{"external_id": nil, "aws_region": nil, "workgroup_name": nil})
+	redshiftWantLeftOut(t, body, "auth_type", "assumable_role", "cluster_identifier")
+}
+
+// An SSL option stored as false that the configuration leaves out, such as on imported
+// credentials, plans null and is sent as null. The collector reads an absent ssl_disabled or
+// ssl_skip_cert_verification as false, so the cleared option behaves as before. ssl_verify_cert
+// and ssl_verify_identity read absent as true, so the update never clears them on null: they keep
+// what state holds and are sent as it.
+func TestAStoredRedshiftSSLOptionTheConfigurationLeavesOutIsCleared(t *testing.T) {
+	prior := redshiftWith(redshiftAssumeRoleState, map[string]tftypes.Value{
+		"ssl_disabled": tftypes.NewValue(tftypes.Bool, false), "ssl_skip_cert_verification": tftypes.NewValue(tftypes.Bool, false),
+		"ssl_verify_cert": tftypes.NewValue(tftypes.Bool, false), "ssl_verify_identity": tftypes.NewValue(tftypes.Bool, false),
+	})
+	planned, body := redshiftApply(t, prior, redshiftAssumeRoleCfg, redshiftAssumeRoleOut)
+	for _, name := range []string{"ssl_disabled", "ssl_skip_cert_verification"} {
+		if !planned[name].IsNull() {
+			t.Errorf("planned %s = %v, want null", name, planned[name])
+		}
+	}
+	for _, name := range []string{"ssl_verify_cert", "ssl_verify_identity"} {
+		if planned[name].IsNull() {
+			t.Errorf("planned %s = null, want it kept", name)
+		}
+	}
+	redshiftWantSent(t, body, map[string]any{
+		"ssl_disabled": nil, "ssl_skip_cert_verification": nil,
+		"ssl_verify_cert": false, "ssl_verify_identity": false,
+	})
 }
 
 // Switching to iam with the role removed from the configuration plans the role unknown, so the
 // update sends the new mode without the old role. The API drops the fields of the mode it leaves.
+// The external ID the configuration also removed plans null and is sent as null.
 func TestSwitchingRedshiftCredentialsToIAMSendsTheModeWithoutTheOldRole(t *testing.T) {
 	config := redshiftWithBase(map[string]tftypes.Value{"auth_type": str("iam"), "aws_region": str("eu-west-1")})
 	planned, body := redshiftApply(t, redshiftAssumeRoleState, config, redshiftIAMOut)
-	for _, name := range []string{"assumable_role", "external_id"} {
-		if planned[name].IsKnown() {
-			t.Errorf("planned %s = %v, want unknown", name, planned[name])
-		}
+	if planned["assumable_role"].IsKnown() {
+		t.Errorf("planned assumable_role = %v, want unknown", planned["assumable_role"])
 	}
-	redshiftWantSent(t, body, map[string]any{"auth_type": "iam"})
-	redshiftWantLeftOut(t, body, "assumable_role", "external_id", "password")
+	if !planned["external_id"].IsNull() {
+		t.Errorf("planned external_id = %v, want null", planned["external_id"])
+	}
+	redshiftWantSent(t, body, map[string]any{"auth_type": "iam", "external_id": nil})
+	redshiftWantLeftOut(t, body, "assumable_role", "password")
 }
 
-// Switching back to password takes auth_type set explicitly, with the password; the IAM fields the
-// configuration no longer names are not sent.
+// Switching back to password takes auth_type set explicitly, with the password. The IAM fields
+// state holds and the configuration no longer names are sent as null; the ones state does not hold
+// are not sent.
 func TestSwitchingRedshiftCredentialsToPasswordSendsTheModeAndThePassword(t *testing.T) {
 	iamState := redshiftState(map[string]tftypes.Value{
 		"auth_type": str("iam"), "aws_region": str("us-east-1"), "cluster_identifier": str("example"),
 	})
 	config := redshiftWithBase(redshiftWith(redshiftPasswordCfg, map[string]tftypes.Value{"auth_type": str("password")}))
 	_, body := redshiftApply(t, iamState, config, redshiftPasswordOut)
-	redshiftWantSent(t, body, map[string]any{"auth_type": "password", "password": "not-a-real-password", "user": "monte_carlo"})
-	redshiftWantLeftOut(t, body, "aws_region", "cluster_identifier", "assumable_role", "external_id")
+	redshiftWantSent(t, body, map[string]any{
+		"auth_type": "password", "password": "not-a-real-password", "user": "monte_carlo",
+		"aws_region": nil, "cluster_identifier": nil,
+	})
+	redshiftWantLeftOut(t, body, "assumable_role", "external_id")
 }
 
 // Creating sends what the configuration sets for its mode and nothing it leaves out.
