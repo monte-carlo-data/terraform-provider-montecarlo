@@ -63,6 +63,11 @@ var planModifierHelpers = map[string]planModifierHelper{
 		description: "If the configured value of this attribute changes, Terraform will destroy and recreate the resource.",
 		consequence: "in-place update the API does not implement",
 	},
+	"clearOnNull": {
+		apply:       clearOnNull,
+		description: "Removing this attribute from the configuration clears its value.",
+		consequence: "keep a value the configuration no longer sets",
+	},
 }
 
 // withSibling adapts useStateUnlessChanged to the table's signature. It names one sibling,
@@ -711,6 +716,126 @@ func TestEveryGeneratedResourceSchemaIsValidAndResolvesTheNamesTheHelpersAreGive
 				t.Fatal("the schema has no attributes, so no name was resolved against it")
 			}
 		})
+	}
+}
+
+// The API clears a field marked x-mc-terraform-clear-on-null only when the update sends null, and
+// Terraform plans an Optional + Computed attribute the configuration drops as the value state
+// holds, so without the modifier removing it from the configuration plans no change at all. The
+// clear has to show in the plan; anything else about the attribute must be left alone.
+func TestClearOnNullPlansNullOnlyWhenTheConfigurationDropsAValueStateHolds(t *testing.T) {
+	const attribute = "external_id"
+	for name, tc := range map[string]struct {
+		stateRaw, planRaw tftypes.Value
+		stateValue        types.String
+		configValue       types.String
+		planValue         types.String
+		want              types.String
+	}{
+		"removed from the configuration": {
+			stateRaw: resourceRaw(attribute, "old"), planRaw: resourceRaw(attribute, "old"),
+			stateValue: types.StringValue("old"), configValue: types.StringNull(),
+			planValue: types.StringValue("old"), want: types.StringNull(),
+		},
+		// Another attribute changed, so the framework already marked this computed one unknown.
+		"removed while another attribute changes": {
+			stateRaw: resourceRaw(attribute, "old"), planRaw: resourceRaw(attribute, tftypes.UnknownValue),
+			stateValue: types.StringValue("old"), configValue: types.StringNull(),
+			planValue: types.StringUnknown(), want: types.StringNull(),
+		},
+		// After an import state holds what the API returned and the configuration may not set it:
+		// the plan shows the clear rather than hiding it.
+		"imported and not in the configuration": {
+			stateRaw: resourceRaw(attribute, "set-elsewhere"), planRaw: resourceRaw(attribute, "set-elsewhere"),
+			stateValue: types.StringValue("set-elsewhere"), configValue: types.StringNull(),
+			planValue: types.StringValue("set-elsewhere"), want: types.StringNull(),
+		},
+		"changed in the configuration": {
+			stateRaw: resourceRaw(attribute, "old"), planRaw: resourceRaw(attribute, "new"),
+			stateValue: types.StringValue("old"), configValue: types.StringValue("new"),
+			planValue: types.StringValue("new"), want: types.StringValue("new"),
+		},
+		// An unknown configuration value is a reference not yet resolved, not a removal.
+		"configured from an unknown reference": {
+			stateRaw: resourceRaw(attribute, "old"), planRaw: resourceRaw(attribute, tftypes.UnknownValue),
+			stateValue: types.StringValue("old"), configValue: types.StringUnknown(),
+			planValue: types.StringUnknown(), want: types.StringUnknown(),
+		},
+		"never set": {
+			stateRaw: resourceRaw(attribute, nil), planRaw: resourceRaw(attribute, nil),
+			stateValue: types.StringNull(), configValue: types.StringNull(),
+			planValue: types.StringNull(), want: types.StringNull(),
+		},
+		"create": {
+			stateRaw: nullResourceRaw(attribute), planRaw: resourceRaw(attribute, tftypes.UnknownValue),
+			stateValue: types.StringNull(), configValue: types.StringNull(),
+			planValue: types.StringUnknown(), want: types.StringUnknown(),
+		},
+		"destroy": {
+			stateRaw: resourceRaw(attribute, "old"), planRaw: nullResourceRaw(attribute),
+			stateValue: types.StringValue("old"), configValue: types.StringNull(),
+			planValue: types.StringNull(), want: types.StringNull(),
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			attrs := map[string]schema.Attribute{attribute: schema.StringAttribute{Optional: true, Computed: true}}
+			var diags diag.Diagnostics
+			clearOnNull(attrs, "resource."+attribute, &diags)
+			if diags.HasError() {
+				t.Fatalf("reported %v", diags.Errors())
+			}
+
+			resp := &planmodifier.StringResponse{PlanValue: tc.planValue}
+			attachedStringModifier(t, attrs[attribute]).PlanModifyString(t.Context(), planmodifier.StringRequest{
+				State:       tfsdk.State{Schema: stringResourceSchema(attribute), Raw: tc.stateRaw},
+				Plan:        tfsdk.Plan{Schema: stringResourceSchema(attribute), Raw: tc.planRaw},
+				StateValue:  tc.stateValue,
+				PlanValue:   tc.planValue,
+				ConfigValue: tc.configValue,
+			}, resp)
+
+			if !resp.PlanValue.Equal(tc.want) {
+				t.Fatalf("planned %s, want %s", resp.PlanValue, tc.want)
+			}
+		})
+	}
+}
+
+// The same clear for the other scalar types the marked fields have: a bool, such as an `ssl_*`
+// flag, and an integer. A false or a zero in state is a value, not an absence.
+func TestClearOnNullClearsABoolAndAnInt64TheConfigurationDrops(t *testing.T) {
+	ctx := t.Context()
+	attrs := map[string]schema.Attribute{
+		"flag":  schema.BoolAttribute{Optional: true, Computed: true},
+		"count": schema.Int64Attribute{Optional: true, Computed: true},
+	}
+	var diags diag.Diagnostics
+	clearOnNull(attrs, "resource.flag", &diags)
+	clearOnNull(attrs, "resource.count", &diags)
+	if diags.HasError() {
+		t.Fatalf("reported %v", diags.Errors())
+	}
+	raw := tftypes.NewValue(
+		tftypes.Object{AttributeTypes: map[string]tftypes.Type{"flag": tftypes.Bool, "count": tftypes.Number}},
+		map[string]tftypes.Value{"flag": tftypes.NewValue(tftypes.Bool, false), "count": tftypes.NewValue(tftypes.Number, 0)},
+	)
+	sch := schema.Schema{Attributes: attrs}
+	state, plan := tfsdk.State{Schema: sch, Raw: raw}, tfsdk.Plan{Schema: sch, Raw: raw}
+
+	boolResp := &planmodifier.BoolResponse{PlanValue: types.BoolValue(false)}
+	attrs["flag"].(schema.BoolAttribute).PlanModifiers[0].PlanModifyBool(ctx, planmodifier.BoolRequest{
+		State: state, Plan: plan, StateValue: types.BoolValue(false), PlanValue: types.BoolValue(false), ConfigValue: types.BoolNull(),
+	}, boolResp)
+	if !boolResp.PlanValue.IsNull() {
+		t.Errorf("flag planned %s, want null", boolResp.PlanValue)
+	}
+
+	intResp := &planmodifier.Int64Response{PlanValue: types.Int64Value(0)}
+	attrs["count"].(schema.Int64Attribute).PlanModifiers[0].PlanModifyInt64(ctx, planmodifier.Int64Request{
+		State: state, Plan: plan, StateValue: types.Int64Value(0), PlanValue: types.Int64Value(0), ConfigValue: types.Int64Null(),
+	}, intResp)
+	if !intResp.PlanValue.IsNull() {
+		t.Errorf("count planned %s, want null", intResp.PlanValue)
 	}
 }
 
