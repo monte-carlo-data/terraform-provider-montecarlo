@@ -145,6 +145,22 @@ exist in your store already, holding the JSON schema documented for its connecti
 the agent has to be able to read it. See
 [self-hosted credentials](https://docs.getmontecarlo.com/docs/self-hosted-credentials) for both.
 
+The tools alerts are sent to. Each integration resource connects one tool, with its secret in
+write-only arguments. Destroying one deletes the integration, and is refused while a notification
+channel still sends to it. Slack is connected in the Monte Carlo app, because installing the
+Slack app needs a browser; its settings resource then sets how alerts behave in one workspace:
+
+| Resource | Manages |
+|----------|---------|
+| `montecarlo_azure_devops_notification_integration` | An Azure DevOps organization alerts create work items in. |
+| `montecarlo_datadog_notification_integration` | A Datadog site alerts create incidents on. |
+| `montecarlo_jira_notification_integration` | A Jira site alerts create tickets on. |
+| `montecarlo_opsgenie_notification_integration` | An Opsgenie account alerts create Opsgenie alerts in. |
+| `montecarlo_pagerduty_notification_integration` | A PagerDuty service or Event Orchestration alerts create incidents on. |
+| `montecarlo_servicenow_notification_integration` | A ServiceNow instance alerts create incidents on. |
+| `montecarlo_slack_notification_settings` | How alerts behave in a Slack workspace. Destroying it restores the defaults. |
+| `montecarlo_webex_notification_integration` | A Webex bot that posts alerts to Webex spaces. |
+
 Data sources read something already registered. Each is looked up by its own id attribute —
 not by `id`, which is computed:
 
@@ -195,6 +211,14 @@ not by `id`, which is computed:
 | `montecarlo_self_hosted_gcp_credentials` | `credentials_id` |
 | `montecarlo_self_hosted_env_var_credentials` | `credentials_id` |
 | `montecarlo_self_hosted_file_credentials` | `credentials_id` |
+| `montecarlo_azure_devops_notification_integration` | `integration_id` |
+| `montecarlo_datadog_notification_integration` | `integration_id` |
+| `montecarlo_jira_notification_integration` | `integration_id` |
+| `montecarlo_opsgenie_notification_integration` | `integration_id` |
+| `montecarlo_pagerduty_notification_integration` | `integration_id` |
+| `montecarlo_servicenow_notification_integration` | `integration_id` |
+| `montecarlo_webex_notification_integration` | `integration_id` |
+| `montecarlo_slack_notification_integration` | `team_id`, or `enterprise_id` for an Enterprise Grid install |
 
 `terraform providers schema -json` lists every attribute of every resource and data source
 above, with its description.
@@ -313,4 +337,7 @@ The self-hosted credentials resources differ only in where the secret is read fr
 one reads across to the others. Databricks takes a metadata and a query connection on the same
 warehouse, so one example covers both of its credentials resources
 ([`montecarlo_databricks_metastore_sql_warehouse_credentials`](examples/resources/montecarlo_databricks_metastore_sql_warehouse_credentials)).
+Each notification integration has its own example, with the secret taken from an ephemeral
+variable. [`montecarlo_slack_notification_settings`](examples/resources/montecarlo_slack_notification_settings)
+finds the workspace with its data source first.
 A resource with no directory here has no example yet.
