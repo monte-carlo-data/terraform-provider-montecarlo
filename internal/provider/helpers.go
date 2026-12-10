@@ -699,7 +699,8 @@ func (m stateUnlessChanged) PlanModifyObject(_ context.Context, req planmodifier
 	}
 }
 
-// clearOnNull plans an attribute as null when the configuration drops a value that state holds.
+// clearOnNull plans an attribute as null on any update whose configuration leaves it out, so
+// dropping a value that state holds clears it.
 //
 // The API clears some optional fields only when an update sends null for them; leaving the field
 // out of the request keeps what is stored. Terraform plans an Optional + Computed attribute that
@@ -717,8 +718,11 @@ func (m stateUnlessChanged) PlanModifyObject(_ context.Context, req planmodifier
 // An update plans null as well when state holds null and the configuration leaves the attribute
 // out. When another attribute changes, the framework marks every computed attribute the
 // configuration leaves out as unknown, and the plan would show "(known after apply)" for a value
-// that stays null: the API never fills a marked field on its own. The update sends nothing for it,
-// since the plan and state are both null.
+// that stays null: the API stores a marked field only when a request sets it. The update sends
+// nothing for it, since the plan and state are both null. One case does not hold: a value set
+// outside Terraform after the last refresh, applied with `-refresh=false` or in the gap between
+// refresh and apply. The API returns that value, and Terraform reports an inconsistent result
+// until a refresh brings it into state, after which the next plan clears it.
 //
 // The generated code calls this for every response field marked
 // `x-mc-terraform-clear-on-null`.

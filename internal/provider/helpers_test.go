@@ -808,6 +808,66 @@ func TestClearOnNullPlansNullWhenAnUpdateLeavesTheAttributeOutOfTheConfiguration
 	}
 }
 
+// A collection or object attribute that state holds as null and the configuration leaves out plans
+// a typed null beside another change, from the unknown the framework planned.
+func TestClearOnNullPlansATypedNullForAnUnsetCollectionBesideAnotherChange(t *testing.T) {
+	ctx := t.Context()
+	elem := types.StringType
+	objType := map[string]attr.Type{"name": types.StringType}
+	attrs := map[string]schema.Attribute{
+		"list":   schema.ListAttribute{ElementType: elem, Optional: true, Computed: true},
+		"map":    schema.MapAttribute{ElementType: elem, Optional: true, Computed: true},
+		"set":    schema.SetAttribute{ElementType: elem, Optional: true, Computed: true},
+		"object": schema.ObjectAttribute{AttributeTypes: objType, Optional: true, Computed: true},
+	}
+	var diags diag.Diagnostics
+	for name := range attrs {
+		clearOnNull(attrs, "resource."+name, &diags)
+	}
+	if diags.HasError() {
+		t.Fatalf("reported %v", diags.Errors())
+	}
+	sch := schema.Schema{Attributes: attrs}
+	typ := sch.Type().TerraformType(ctx)
+	nulls := map[string]tftypes.Value{}
+	unknowns := map[string]tftypes.Value{}
+	for name, at := range typ.(tftypes.Object).AttributeTypes {
+		nulls[name] = tftypes.NewValue(at, nil)
+		unknowns[name] = tftypes.NewValue(at, tftypes.UnknownValue)
+	}
+	state := tfsdk.State{Schema: sch, Raw: tftypes.NewValue(typ, nulls)}
+	plan := tfsdk.Plan{Schema: sch, Raw: tftypes.NewValue(typ, unknowns)}
+
+	list := &planmodifier.ListResponse{PlanValue: types.ListUnknown(elem)}
+	attrs["list"].(schema.ListAttribute).PlanModifiers[0].PlanModifyList(ctx, planmodifier.ListRequest{
+		State: state, Plan: plan, StateValue: types.ListNull(elem), PlanValue: types.ListUnknown(elem), ConfigValue: types.ListNull(elem),
+	}, list)
+	if !list.PlanValue.Equal(types.ListNull(elem)) {
+		t.Errorf("list planned %s, want a null list of strings", list.PlanValue)
+	}
+	mapping := &planmodifier.MapResponse{PlanValue: types.MapUnknown(elem)}
+	attrs["map"].(schema.MapAttribute).PlanModifiers[0].PlanModifyMap(ctx, planmodifier.MapRequest{
+		State: state, Plan: plan, StateValue: types.MapNull(elem), PlanValue: types.MapUnknown(elem), ConfigValue: types.MapNull(elem),
+	}, mapping)
+	if !mapping.PlanValue.Equal(types.MapNull(elem)) {
+		t.Errorf("map planned %s, want a null map of strings", mapping.PlanValue)
+	}
+	set := &planmodifier.SetResponse{PlanValue: types.SetUnknown(elem)}
+	attrs["set"].(schema.SetAttribute).PlanModifiers[0].PlanModifySet(ctx, planmodifier.SetRequest{
+		State: state, Plan: plan, StateValue: types.SetNull(elem), PlanValue: types.SetUnknown(elem), ConfigValue: types.SetNull(elem),
+	}, set)
+	if !set.PlanValue.Equal(types.SetNull(elem)) {
+		t.Errorf("set planned %s, want a null set of strings", set.PlanValue)
+	}
+	object := &planmodifier.ObjectResponse{PlanValue: types.ObjectUnknown(objType)}
+	attrs["object"].(schema.ObjectAttribute).PlanModifiers[0].PlanModifyObject(ctx, planmodifier.ObjectRequest{
+		State: state, Plan: plan, StateValue: types.ObjectNull(objType), PlanValue: types.ObjectUnknown(objType), ConfigValue: types.ObjectNull(objType),
+	}, object)
+	if !object.PlanValue.Equal(types.ObjectNull(objType)) {
+		t.Errorf("object planned %s, want a null object", object.PlanValue)
+	}
+}
+
 // The same clear for the other scalar types the marked fields have: a bool, such as an `ssl_*`
 // flag, and an integer. A false or a zero in state is a value, not an absence.
 func TestClearOnNullClearsABoolAndAnInt64TheConfigurationDrops(t *testing.T) {
