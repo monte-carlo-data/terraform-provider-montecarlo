@@ -714,6 +714,12 @@ func (m stateUnlessChanged) PlanModifyObject(_ context.Context, req planmodifier
 // it. On a create state holds nothing, and on a destroy nothing is planned, so both are left
 // alone. An unknown configuration value is a reference not yet resolved, not a removal.
 //
+// An update plans null as well when state holds null and the configuration leaves the attribute
+// out. When another attribute changes, the framework marks every computed attribute the
+// configuration leaves out as unknown, and the plan would show "(known after apply)" for a value
+// that stays null: the API never fills a marked field on its own. The update sends nothing for it,
+// since the plan and state are both null.
+//
 // The generated code calls this for every response field marked
 // `x-mc-terraform-clear-on-null`.
 func clearOnNull(attrs map[string]schema.Attribute, name string, diags *diag.Diagnostics) {
@@ -735,82 +741,83 @@ func (m clearedOnNull) MarkdownDescription(ctx context.Context) string {
 	return m.Description(ctx)
 }
 
-// cleared reports whether an update drops from the configuration a value state holds.
-func cleared(state tfsdk.State, plan tfsdk.Plan, configured, prior attr.Value) bool {
+// cleared reports whether an update leaves the attribute out of the configuration, so it plans
+// null: either it drops a value state holds, or state holds null and the value stays null.
+func cleared(state tfsdk.State, plan tfsdk.Plan, configured attr.Value) bool {
 	if state.Raw.IsNull() || plan.Raw.IsNull() {
 		return false
 	}
-	return configured.IsNull() && !prior.IsNull() && !prior.IsUnknown()
+	return configured.IsNull()
 }
 
 func (m clearedOnNull) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.StringNull()
 	}
 }
 
 func (m clearedOnNull) PlanModifyBool(_ context.Context, req planmodifier.BoolRequest, resp *planmodifier.BoolResponse) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.BoolNull()
 	}
 }
 
 func (m clearedOnNull) PlanModifyInt32(_ context.Context, req planmodifier.Int32Request, resp *planmodifier.Int32Response) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.Int32Null()
 	}
 }
 
 func (m clearedOnNull) PlanModifyInt64(_ context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.Int64Null()
 	}
 }
 
 func (m clearedOnNull) PlanModifyFloat32(_ context.Context, req planmodifier.Float32Request, resp *planmodifier.Float32Response) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.Float32Null()
 	}
 }
 
 func (m clearedOnNull) PlanModifyFloat64(_ context.Context, req planmodifier.Float64Request, resp *planmodifier.Float64Response) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.Float64Null()
 	}
 }
 
 func (m clearedOnNull) PlanModifyDynamic(_ context.Context, req planmodifier.DynamicRequest, resp *planmodifier.DynamicResponse) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.DynamicNull()
 	}
 }
 
 func (m clearedOnNull) PlanModifyNumber(_ context.Context, req planmodifier.NumberRequest, resp *planmodifier.NumberResponse) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.NumberNull()
 	}
 }
 
 func (m clearedOnNull) PlanModifyList(ctx context.Context, req planmodifier.ListRequest, resp *planmodifier.ListResponse) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.ListNull(req.PlanValue.ElementType(ctx))
 	}
 }
 
 func (m clearedOnNull) PlanModifyMap(ctx context.Context, req planmodifier.MapRequest, resp *planmodifier.MapResponse) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.MapNull(req.PlanValue.ElementType(ctx))
 	}
 }
 
 func (m clearedOnNull) PlanModifySet(ctx context.Context, req planmodifier.SetRequest, resp *planmodifier.SetResponse) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.SetNull(req.PlanValue.ElementType(ctx))
 	}
 }
 
 func (m clearedOnNull) PlanModifyObject(ctx context.Context, req planmodifier.ObjectRequest, resp *planmodifier.ObjectResponse) {
-	if cleared(req.State, req.Plan, req.ConfigValue, req.StateValue) {
+	if cleared(req.State, req.Plan, req.ConfigValue) {
 		resp.PlanValue = types.ObjectNull(req.PlanValue.AttributeTypes(ctx))
 	}
 }

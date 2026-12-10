@@ -723,7 +723,7 @@ func TestEveryGeneratedResourceSchemaIsValidAndResolvesTheNamesTheHelpersAreGive
 // Terraform plans an Optional + Computed attribute the configuration drops as the value state
 // holds, so without the modifier removing it from the configuration plans no change at all. The
 // clear has to show in the plan; anything else about the attribute must be left alone.
-func TestClearOnNullPlansNullOnlyWhenTheConfigurationDropsAValueStateHolds(t *testing.T) {
+func TestClearOnNullPlansNullWhenAnUpdateLeavesTheAttributeOutOfTheConfiguration(t *testing.T) {
 	const attribute = "external_id"
 	for name, tc := range map[string]struct {
 		stateRaw, planRaw tftypes.Value
@@ -760,6 +760,13 @@ func TestClearOnNullPlansNullOnlyWhenTheConfigurationDropsAValueStateHolds(t *te
 			stateRaw: resourceRaw(attribute, "old"), planRaw: resourceRaw(attribute, tftypes.UnknownValue),
 			stateValue: types.StringValue("old"), configValue: types.StringUnknown(),
 			planValue: types.StringUnknown(), want: types.StringUnknown(),
+		},
+		// The API never fills a marked attribute on its own, so one that state does not hold and
+		// the configuration leaves out stays null: the plan says so rather than "known after apply".
+		"never set while another attribute changes": {
+			stateRaw: resourceRaw(attribute, nil), planRaw: resourceRaw(attribute, tftypes.UnknownValue),
+			stateValue: types.StringNull(), configValue: types.StringNull(),
+			planValue: types.StringUnknown(), want: types.StringNull(),
 		},
 		"never set": {
 			stateRaw: resourceRaw(attribute, nil), planRaw: resourceRaw(attribute, nil),
