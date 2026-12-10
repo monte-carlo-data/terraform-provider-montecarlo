@@ -29,6 +29,9 @@ The repositories a Bitbucket integration reads pull requests from. Applying it c
 # `terraform state rm`.
 
 terraform {
+  # A variable in an import block's id needs Terraform 1.6 or later.
+  required_version = ">= 1.6"
+
   required_providers {
     montecarlo = {
       source = "monte-carlo-data/montecarlo"

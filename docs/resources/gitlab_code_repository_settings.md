@@ -31,6 +31,9 @@ The settings of a GitLab integration, and the groups and projects Monte Carlo re
 # settings without changing them, use `terraform state rm`.
 
 terraform {
+  # A variable in an import block's id needs Terraform 1.6 or later.
+  required_version = ">= 1.6"
+
   required_providers {
     montecarlo = {
       source = "monte-carlo-data/montecarlo"

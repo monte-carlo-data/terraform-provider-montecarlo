@@ -18,6 +18,9 @@
 # token, or with montecarlo_azure_devops_code_repository_integration.
 
 terraform {
+  # A variable in an import block's id needs Terraform 1.6 or later.
+  required_version = ">= 1.6"
+
   required_providers {
     montecarlo = {
       source = "monte-carlo-data/montecarlo"
