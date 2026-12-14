@@ -62,6 +62,17 @@ func AzureCollectionAgentResourceSchema(ctx context.Context) schema.Schema {
 				Description:         "When the collection agent was created. That is when its deployment was provisioned, which is before you register the agent.",
 				MarkdownDescription: "When the collection agent was created. That is when its deployment was provisioned, which is before you register the agent.",
 			},
+			"custom_build": schema.BoolAttribute{
+				Computed:            true,
+				Description:         "Whether the collection agent runs a custom image, built with only some integrations. Monte Carlo cannot update a custom image for you: build a new one and redeploy it.",
+				MarkdownDescription: "Whether the collection agent runs a custom image, built with only some integrations. Monte Carlo cannot update a custom image for you: build a new one and redeploy it.",
+			},
+			"custom_build_integrations": schema.ListAttribute{
+				ElementType:         types.StringType,
+				Computed:            true,
+				Description:         "Integrations the collection agent's custom image was built with, as the agent reports them. Empty for a full image.",
+				MarkdownDescription: "Integrations the collection agent's custom image was built with, as the agent reports them. Empty for a full image.",
+			},
 			"deployment_id": schema.StringAttribute{
 				Required:            true,
 				Description:         "Deployment to register the collection agent on. It must already hold an unregistered Azure collection agent.",
@@ -182,20 +193,22 @@ func AzureCollectionAgentResourceSchema(ctx context.Context) schema.Schema {
 }
 
 type AzureCollectionAgentModel struct {
-	AuthHeaders         AuthHeadersValue      `tfsdk:"auth_headers"`
-	AuthenticationType  types.String          `tfsdk:"authentication_type"`
-	CreatedTime         types.String          `tfsdk:"created_time"`
-	DeploymentId        types.String          `tfsdk:"deployment_id"`
-	Enabled             types.Bool            `tfsdk:"enabled"`
-	FunctionAppKey      FunctionAppKeyValue   `tfsdk:"function_app_key"`
-	FunctionAppUrl      types.String          `tfsdk:"function_app_url"`
-	Id                  types.String          `tfsdk:"id"`
-	ImageBuild          types.String          `tfsdk:"image_build"`
-	ImageVersion        types.String          `tfsdk:"image_version"`
-	IsRemoteUpgradeable types.Bool            `tfsdk:"is_remote_upgradeable"`
-	LastUpdatedTime     types.String          `tfsdk:"last_updated_time"`
-	Name                types.String          `tfsdk:"name"`
-	ServicePrincipal    ServicePrincipalValue `tfsdk:"service_principal"`
+	AuthHeaders             AuthHeadersValue      `tfsdk:"auth_headers"`
+	AuthenticationType      types.String          `tfsdk:"authentication_type"`
+	CreatedTime             types.String          `tfsdk:"created_time"`
+	CustomBuild             types.Bool            `tfsdk:"custom_build"`
+	CustomBuildIntegrations types.List            `tfsdk:"custom_build_integrations"`
+	DeploymentId            types.String          `tfsdk:"deployment_id"`
+	Enabled                 types.Bool            `tfsdk:"enabled"`
+	FunctionAppKey          FunctionAppKeyValue   `tfsdk:"function_app_key"`
+	FunctionAppUrl          types.String          `tfsdk:"function_app_url"`
+	Id                      types.String          `tfsdk:"id"`
+	ImageBuild              types.String          `tfsdk:"image_build"`
+	ImageVersion            types.String          `tfsdk:"image_version"`
+	IsRemoteUpgradeable     types.Bool            `tfsdk:"is_remote_upgradeable"`
+	LastUpdatedTime         types.String          `tfsdk:"last_updated_time"`
+	Name                    types.String          `tfsdk:"name"`
+	ServicePrincipal        ServicePrincipalValue `tfsdk:"service_principal"`
 }
 
 var _ basetypes.ObjectTypable = AuthHeadersType{}

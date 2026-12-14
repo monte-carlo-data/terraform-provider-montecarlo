@@ -23,6 +23,8 @@ An Azure collection agent is a function app in your Azure subscription that coll
 
 - `authentication_type` (String) How Monte Carlo authenticates when it calls the collection agent. Null for an agent that connects out instead, such as a generic one.
 - `created_time` (String) When the collection agent was created. That is when its deployment was provisioned, which is before you register the agent.
+- `custom_build` (Boolean) Whether the collection agent runs a custom image, built with only some integrations. Monte Carlo cannot update a custom image for you: build a new one and redeploy it.
+- `custom_build_integrations` (List of String) Integrations the collection agent's custom image was built with, as the agent reports them. Empty for a full image.
 - `deployment_id` (String) Identifier of the deployment this collection agent runs on.
 - `enabled` (Boolean) Whether Monte Carlo is using this collection agent. An agent Monte Carlo has not validated is not enabled, either because it has not been registered yet or because validation failed.
 - `function_app_url` (String) URL of the function app Monte Carlo calls. Empty until the agent has been registered.

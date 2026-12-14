@@ -57,12 +57,14 @@ func (d *azureCollectionAgentDataSource) Read(ctx context.Context, req datasourc
 		return
 	}
 	m := datasource_azure_collection_agent.AzureCollectionAgentModel{
-		CollectionAgentId:   cfg.CollectionAgentId,
-		DeploymentId:        types.StringValue(out.GetDeploymentId()),
-		Enabled:             types.BoolValue(out.GetEnabled()),
-		FunctionAppUrl:      types.StringValue(out.GetFunctionAppUrl()),
-		Id:                  types.StringValue(out.GetId()),
-		IsRemoteUpgradeable: types.BoolValue(out.GetIsRemoteUpgradeable()),
+		CollectionAgentId:       cfg.CollectionAgentId,
+		CustomBuild:             types.BoolValue(out.GetCustomBuild()),
+		CustomBuildIntegrations: stringList(out.GetCustomBuildIntegrations()),
+		DeploymentId:            types.StringValue(out.GetDeploymentId()),
+		Enabled:                 types.BoolValue(out.GetEnabled()),
+		FunctionAppUrl:          types.StringValue(out.GetFunctionAppUrl()),
+		Id:                      types.StringValue(out.GetId()),
+		IsRemoteUpgradeable:     types.BoolValue(out.GetIsRemoteUpgradeable()),
 	}
 	if v, ok := out.GetAuthenticationTypeOk(); ok && v != nil {
 		m.AuthenticationType = types.StringValue(string(*v))

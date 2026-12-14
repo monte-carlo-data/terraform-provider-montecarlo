@@ -55,12 +55,14 @@ func (d *awsCollectionAgentDataSource) Read(ctx context.Context, req datasource.
 		return
 	}
 	m := datasource_aws_collection_agent.AwsCollectionAgentModel{
-		CollectionAgentId:   cfg.CollectionAgentId,
-		DeploymentId:        types.StringValue(out.GetDeploymentId()),
-		Enabled:             types.BoolValue(out.GetEnabled()),
-		Id:                  types.StringValue(out.GetId()),
-		IsRemoteUpgradeable: types.BoolValue(out.GetIsRemoteUpgradeable()),
-		LambdaFunctionArn:   types.StringValue(out.GetLambdaFunctionArn()),
+		CollectionAgentId:       cfg.CollectionAgentId,
+		CustomBuild:             types.BoolValue(out.GetCustomBuild()),
+		CustomBuildIntegrations: stringList(out.GetCustomBuildIntegrations()),
+		DeploymentId:            types.StringValue(out.GetDeploymentId()),
+		Enabled:                 types.BoolValue(out.GetEnabled()),
+		Id:                      types.StringValue(out.GetId()),
+		IsRemoteUpgradeable:     types.BoolValue(out.GetIsRemoteUpgradeable()),
+		LambdaFunctionArn:       types.StringValue(out.GetLambdaFunctionArn()),
 	}
 	if v, ok := out.GetAuthenticationTypeOk(); ok && v != nil {
 		m.AuthenticationType = types.StringValue(string(*v))

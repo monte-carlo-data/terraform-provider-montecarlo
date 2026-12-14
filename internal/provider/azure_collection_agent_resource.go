@@ -221,11 +221,13 @@ func applyAzureCollectionAgentNested(m *resource_azure_collection_agent.AzureCol
 
 func azureCollectionAgentToModel(o *sdk.AzureCollectionAgentOut) resource_azure_collection_agent.AzureCollectionAgentModel {
 	m := resource_azure_collection_agent.AzureCollectionAgentModel{
-		DeploymentId:        types.StringValue(o.GetDeploymentId()),
-		Enabled:             types.BoolValue(o.GetEnabled()),
-		FunctionAppUrl:      types.StringValue(o.GetFunctionAppUrl()),
-		Id:                  types.StringValue(o.GetId()),
-		IsRemoteUpgradeable: types.BoolValue(o.GetIsRemoteUpgradeable()),
+		CustomBuild:             types.BoolValue(o.GetCustomBuild()),
+		CustomBuildIntegrations: stringList(o.GetCustomBuildIntegrations()),
+		DeploymentId:            types.StringValue(o.GetDeploymentId()),
+		Enabled:                 types.BoolValue(o.GetEnabled()),
+		FunctionAppUrl:          types.StringValue(o.GetFunctionAppUrl()),
+		Id:                      types.StringValue(o.GetId()),
+		IsRemoteUpgradeable:     types.BoolValue(o.GetIsRemoteUpgradeable()),
 	}
 	if v, ok := o.GetAuthenticationTypeOk(); ok && v != nil {
 		m.AuthenticationType = types.StringValue(string(*v))

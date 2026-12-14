@@ -27,6 +27,17 @@ func GenericCollectionAgentDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "When the collection agent was created. That is when its deployment was provisioned, which is before you register the agent.",
 				MarkdownDescription: "When the collection agent was created. That is when its deployment was provisioned, which is before you register the agent.",
 			},
+			"custom_build": schema.BoolAttribute{
+				Computed:            true,
+				Description:         "Whether the collection agent runs a custom image, built with only some integrations. Monte Carlo cannot update a custom image for you: build a new one and redeploy it.",
+				MarkdownDescription: "Whether the collection agent runs a custom image, built with only some integrations. Monte Carlo cannot update a custom image for you: build a new one and redeploy it.",
+			},
+			"custom_build_integrations": schema.ListAttribute{
+				ElementType:         types.StringType,
+				Computed:            true,
+				Description:         "Integrations the collection agent's custom image was built with, as the agent reports them. Empty for a full image.",
+				MarkdownDescription: "Integrations the collection agent's custom image was built with, as the agent reports them. Empty for a full image.",
+			},
 			"deployment_id": schema.StringAttribute{
 				Computed:            true,
 				Description:         "Identifier of the deployment this collection agent runs on.",
@@ -74,15 +85,17 @@ func GenericCollectionAgentDataSourceSchema(ctx context.Context) schema.Schema {
 }
 
 type GenericCollectionAgentModel struct {
-	AuthenticationType  types.String `tfsdk:"authentication_type"`
-	CollectionAgentId   types.String `tfsdk:"collection_agent_id"`
-	CreatedTime         types.String `tfsdk:"created_time"`
-	DeploymentId        types.String `tfsdk:"deployment_id"`
-	Enabled             types.Bool   `tfsdk:"enabled"`
-	Id                  types.String `tfsdk:"id"`
-	ImageBuild          types.String `tfsdk:"image_build"`
-	ImageVersion        types.String `tfsdk:"image_version"`
-	IsRemoteUpgradeable types.Bool   `tfsdk:"is_remote_upgradeable"`
-	LastUpdatedTime     types.String `tfsdk:"last_updated_time"`
-	Name                types.String `tfsdk:"name"`
+	AuthenticationType      types.String `tfsdk:"authentication_type"`
+	CollectionAgentId       types.String `tfsdk:"collection_agent_id"`
+	CreatedTime             types.String `tfsdk:"created_time"`
+	CustomBuild             types.Bool   `tfsdk:"custom_build"`
+	CustomBuildIntegrations types.List   `tfsdk:"custom_build_integrations"`
+	DeploymentId            types.String `tfsdk:"deployment_id"`
+	Enabled                 types.Bool   `tfsdk:"enabled"`
+	Id                      types.String `tfsdk:"id"`
+	ImageBuild              types.String `tfsdk:"image_build"`
+	ImageVersion            types.String `tfsdk:"image_version"`
+	IsRemoteUpgradeable     types.Bool   `tfsdk:"is_remote_upgradeable"`
+	LastUpdatedTime         types.String `tfsdk:"last_updated_time"`
+	Name                    types.String `tfsdk:"name"`
 }
