@@ -55,12 +55,14 @@ func (d *gcpCollectionAgentDataSource) Read(ctx context.Context, req datasource.
 		return
 	}
 	m := datasource_gcp_collection_agent.GcpCollectionAgentModel{
-		CollectionAgentId:   cfg.CollectionAgentId,
-		CloudRunUrl:         types.StringValue(out.GetCloudRunUrl()),
-		DeploymentId:        types.StringValue(out.GetDeploymentId()),
-		Enabled:             types.BoolValue(out.GetEnabled()),
-		Id:                  types.StringValue(out.GetId()),
-		IsRemoteUpgradeable: types.BoolValue(out.GetIsRemoteUpgradeable()),
+		CollectionAgentId:       cfg.CollectionAgentId,
+		CloudRunUrl:             types.StringValue(out.GetCloudRunUrl()),
+		CustomBuild:             types.BoolValue(out.GetCustomBuild()),
+		CustomBuildIntegrations: stringList(out.GetCustomBuildIntegrations()),
+		DeploymentId:            types.StringValue(out.GetDeploymentId()),
+		Enabled:                 types.BoolValue(out.GetEnabled()),
+		Id:                      types.StringValue(out.GetId()),
+		IsRemoteUpgradeable:     types.BoolValue(out.GetIsRemoteUpgradeable()),
 	}
 	if v, ok := out.GetAuthenticationTypeOk(); ok && v != nil {
 		m.AuthenticationType = types.StringValue(string(*v))

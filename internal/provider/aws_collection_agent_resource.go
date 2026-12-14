@@ -140,12 +140,14 @@ func (r *awsCollectionAgentResource) ImportState(ctx context.Context, req resour
 
 func awsCollectionAgentToModel(o *sdk.AwsCollectionAgentOut, role_arn types.String) resource_aws_collection_agent.AwsCollectionAgentModel {
 	m := resource_aws_collection_agent.AwsCollectionAgentModel{
-		DeploymentId:        types.StringValue(o.GetDeploymentId()),
-		Enabled:             types.BoolValue(o.GetEnabled()),
-		Id:                  types.StringValue(o.GetId()),
-		IsRemoteUpgradeable: types.BoolValue(o.GetIsRemoteUpgradeable()),
-		LambdaFunctionArn:   types.StringValue(o.GetLambdaFunctionArn()),
-		RoleArn:             role_arn,
+		CustomBuild:             types.BoolValue(o.GetCustomBuild()),
+		CustomBuildIntegrations: stringList(o.GetCustomBuildIntegrations()),
+		DeploymentId:            types.StringValue(o.GetDeploymentId()),
+		Enabled:                 types.BoolValue(o.GetEnabled()),
+		Id:                      types.StringValue(o.GetId()),
+		IsRemoteUpgradeable:     types.BoolValue(o.GetIsRemoteUpgradeable()),
+		LambdaFunctionArn:       types.StringValue(o.GetLambdaFunctionArn()),
+		RoleArn:                 role_arn,
 	}
 	if v, ok := o.GetAuthenticationTypeOk(); ok && v != nil {
 		m.AuthenticationType = types.StringValue(string(*v))

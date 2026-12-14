@@ -117,6 +117,8 @@ output "agent_enabled" {
 ### Read-Only
 
 - `created_time` (String) When the collection agent was created. That is when its deployment was provisioned, which is before you register the agent.
+- `custom_build` (Boolean) Whether the collection agent runs a custom image, built with only some integrations. Monte Carlo cannot update a custom image for you: build a new one and redeploy it.
+- `custom_build_integrations` (List of String) Integrations the collection agent's custom image was built with, as the agent reports them. Empty for a full image.
 - `enabled` (Boolean) Whether Monte Carlo is using this collection agent. An agent Monte Carlo has not validated is not enabled, either because it has not been registered yet or because validation failed.
 - `id` (String) Unique identifier of the collection agent.
 - `image_build` (String) Build of the image the collection agent is running. Null until Monte Carlo has contacted the agent.

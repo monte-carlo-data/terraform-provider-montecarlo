@@ -57,11 +57,13 @@ func (d *genericCollectionAgentDataSource) Read(ctx context.Context, req datasou
 		return
 	}
 	m := datasource_generic_collection_agent.GenericCollectionAgentModel{
-		CollectionAgentId:   cfg.CollectionAgentId,
-		DeploymentId:        types.StringValue(out.GetDeploymentId()),
-		Enabled:             types.BoolValue(out.GetEnabled()),
-		Id:                  types.StringValue(out.GetId()),
-		IsRemoteUpgradeable: types.BoolValue(out.GetIsRemoteUpgradeable()),
+		CollectionAgentId:       cfg.CollectionAgentId,
+		CustomBuild:             types.BoolValue(out.GetCustomBuild()),
+		CustomBuildIntegrations: stringList(out.GetCustomBuildIntegrations()),
+		DeploymentId:            types.StringValue(out.GetDeploymentId()),
+		Enabled:                 types.BoolValue(out.GetEnabled()),
+		Id:                      types.StringValue(out.GetId()),
+		IsRemoteUpgradeable:     types.BoolValue(out.GetIsRemoteUpgradeable()),
 	}
 	if v, ok := out.GetAuthenticationTypeOk(); ok && v != nil {
 		m.AuthenticationType = types.StringValue(string(*v))

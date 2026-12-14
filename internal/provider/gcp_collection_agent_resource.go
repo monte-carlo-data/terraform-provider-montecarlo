@@ -184,6 +184,8 @@ func applyGcpCollectionAgentNested(m *resource_gcp_collection_agent.GcpCollectio
 func gcpCollectionAgentToModel(o *sdk.GcpCollectionAgentOut, service_account_key_wo_version types.Int64) resource_gcp_collection_agent.GcpCollectionAgentModel {
 	m := resource_gcp_collection_agent.GcpCollectionAgentModel{
 		CloudRunUrl:                types.StringValue(o.GetCloudRunUrl()),
+		CustomBuild:                types.BoolValue(o.GetCustomBuild()),
+		CustomBuildIntegrations:    stringList(o.GetCustomBuildIntegrations()),
 		DeploymentId:               types.StringValue(o.GetDeploymentId()),
 		Enabled:                    types.BoolValue(o.GetEnabled()),
 		Id:                         types.StringValue(o.GetId()),
