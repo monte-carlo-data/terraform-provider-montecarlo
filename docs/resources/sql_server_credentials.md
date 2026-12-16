@@ -68,6 +68,19 @@ resource "montecarlo_sql_server_credentials" "sql_server" {
   password_wo_version = 1
 }
 
+# Or sign in with no secret, as the Azure managed identity of the deployment's
+# collection agent. The agent must run in your Azure account, and `host` must be
+# an Azure endpoint. Leave out `identity_client_id` to use the agent's
+# system-assigned identity; set it to use a user-assigned one.
+resource "montecarlo_sql_server_credentials" "managed_identity" {
+  host    = "example-server.database.windows.net"
+  port    = 1433
+  db_name = "analytics"
+
+  auth_mode          = "managed_identity"
+  identity_client_id = "00000000-0000-0000-0000-000000000000"
+}
+
 # The connection's type comes from the credentials, and has to fit the
 # warehouse's type.
 resource "montecarlo_connection" "sql_server" {

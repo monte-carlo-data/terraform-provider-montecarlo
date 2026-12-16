@@ -69,6 +69,23 @@ resource "montecarlo_postgres_credentials" "postgres" {
   # ssl_ca_data     = file("${path.module}/postgres-ca.pem")
 }
 
+# Or sign in with no secret, as the Azure managed identity of the deployment's
+# collection agent. The agent must run in your Azure account, and `host` must be
+# an Azure Database for PostgreSQL endpoint. Leave out `identity_client_id` to
+# use the agent's system-assigned identity; set it to use a user-assigned one.
+#
+# `user` is then the PostgreSQL role the identity signs in as. Managed identity
+# needs TLS, so it cannot be combined with `ssl_disabled` or `rds_proxy`.
+resource "montecarlo_postgres_credentials" "managed_identity" {
+  host    = "example-server.postgres.database.azure.com"
+  port    = 5432
+  db_name = "analytics"
+  user    = "monte_carlo"
+
+  auth_mode          = "managed_identity"
+  identity_client_id = "00000000-0000-0000-0000-000000000000"
+}
+
 # The connection's type comes from the credentials, and has to fit the
 # warehouse's type.
 resource "montecarlo_connection" "postgres" {
