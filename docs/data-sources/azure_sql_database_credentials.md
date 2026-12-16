@@ -3,12 +3,12 @@
 page_title: "montecarlo_azure_sql_database_credentials Data Source - Monte Carlo"
 subcategory: "Credentials: Databases"
 description: |-
-  Azure SQL Database credentials are the login Monte Carlo stores for Azure SQL Database connections to use. The password is never returned.
+  Azure SQL Database credentials are how Monte Carlo signs in for Azure SQL Database connections: a SQL login, or the Azure managed identity of a collection agent running in Azure. The password is never returned.
 ---
 
 # montecarlo_azure_sql_database_credentials (Data Source)
 
-Azure SQL Database credentials are the login Monte Carlo stores for Azure SQL Database connections to use. The password is never returned.
+Azure SQL Database credentials are how Monte Carlo signs in for Azure SQL Database connections: a SQL login, or the Azure managed identity of a collection agent running in Azure. The password is never returned.
 
 
 
@@ -21,11 +21,13 @@ Azure SQL Database credentials are the login Monte Carlo stores for Azure SQL Da
 
 ### Read-Only
 
+- `auth_mode` (String) How Monte Carlo signs in. `sql` takes `user` and `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.
 - `connection_type` (String) The connection type the credentials are for, such as `snowflake`. Fixed once created.
 - `created_time` (String) When the credentials were created.
 - `db_name` (String) Database to connect to.
 - `host` (String) Hostname of the database endpoint.
 - `id` (String) Unique identifier of the credentials.
+- `identity_client_id` (String) Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.
 - `port` (Number) Port the database listens on.
 - `storage_type` (String) Where the secret lives. Fixed once created.
-- `user` (String) Database user Monte Carlo logs in as.
+- `user` (String) SQL login Monte Carlo signs in as, for `sql`. Null for `managed_identity`.

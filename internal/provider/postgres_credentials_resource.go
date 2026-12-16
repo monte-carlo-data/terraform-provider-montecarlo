@@ -38,6 +38,8 @@ func (r *postgresCredentialsResource) Schema(ctx context.Context, _ resource.Sch
 	useStateForUnknown(s.Attributes, "postgres_credentials.created_time", &resp.Diagnostics)
 	useStateForUnknown(s.Attributes, "postgres_credentials.id", &resp.Diagnostics)
 	useStateForUnknown(s.Attributes, "postgres_credentials.storage_type", &resp.Diagnostics)
+	// The update clears these when it sends null, so dropping one from the config plans null rather than keeping what state holds.
+	clearOnNull(s.Attributes, "postgres_credentials.identity_client_id", &resp.Diagnostics)
 	resp.Schema = s
 }
 
@@ -63,7 +65,16 @@ func (r *postgresCredentialsResource) Create(ctx context.Context, req resource.C
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	body := sdk.NewPostgresCredentialsIn(plan.Host.ValueString(), int32(plan.Port.ValueInt64()), plan.User.ValueString(), config.PasswordWo.ValueString(), plan.DbName.ValueString())
+	body := sdk.NewPostgresCredentialsIn(plan.Host.ValueString(), int32(plan.Port.ValueInt64()), plan.User.ValueString(), plan.DbName.ValueString())
+	if !plan.AuthMode.IsNull() && !plan.AuthMode.IsUnknown() {
+		body.SetAuthMode(sdk.PostgresAuthMode(plan.AuthMode.ValueString()))
+	}
+	if !plan.IdentityClientId.IsNull() && !plan.IdentityClientId.IsUnknown() {
+		body.SetIdentityClientId(plan.IdentityClientId.ValueString())
+	}
+	if !config.PasswordWo.IsNull() && !config.PasswordWo.IsUnknown() {
+		body.SetPassword(config.PasswordWo.ValueString())
+	}
 	if !plan.RdsProxy.IsNull() && !plan.RdsProxy.IsUnknown() {
 		body.SetRdsProxy(plan.RdsProxy.ValueBool())
 	}
@@ -124,11 +135,19 @@ func (r *postgresCredentialsResource) Update(ctx context.Context, req resource.U
 		return
 	}
 	body := sdk.NewPostgresCredentialsPatch()
+	if !plan.AuthMode.IsNull() && !plan.AuthMode.IsUnknown() {
+		body.SetAuthMode(sdk.PostgresAuthMode(plan.AuthMode.ValueString()))
+	}
 	if !plan.DbName.IsNull() && !plan.DbName.IsUnknown() {
 		body.SetDbName(plan.DbName.ValueString())
 	}
 	if !plan.Host.IsNull() && !plan.Host.IsUnknown() {
 		body.SetHost(plan.Host.ValueString())
+	}
+	if !plan.IdentityClientId.IsNull() && !plan.IdentityClientId.IsUnknown() {
+		body.SetIdentityClientId(plan.IdentityClientId.ValueString())
+	} else if plan.IdentityClientId.IsNull() && !state.IdentityClientId.IsNull() {
+		body.SetIdentityClientIdNil()
 	}
 	if !config.PasswordWo.IsNull() && !config.PasswordWo.IsUnknown() {
 		body.SetPassword(config.PasswordWo.ValueString())
@@ -186,6 +205,7 @@ func (r *postgresCredentialsResource) ImportState(ctx context.Context, req resou
 
 func postgresCredentialsToModel(o *sdk.PostgresCredentialsOut, password_wo_version types.Int64) resource_postgres_credentials.PostgresCredentialsModel {
 	m := resource_postgres_credentials.PostgresCredentialsModel{
+		AuthMode:          types.StringValue(string(o.GetAuthMode())),
 		ConnectionType:    types.StringValue(o.GetConnectionType()),
 		CreatedTime:       types.StringValue(o.GetCreatedTime().Format(time.RFC3339)),
 		DbName:            types.StringValue(o.GetDbName()),
@@ -195,6 +215,11 @@ func postgresCredentialsToModel(o *sdk.PostgresCredentialsOut, password_wo_versi
 		StorageType:       types.StringValue(string(o.GetStorageType())),
 		User:              types.StringValue(o.GetUser()),
 		PasswordWoVersion: password_wo_version,
+	}
+	if v, ok := o.GetIdentityClientIdOk(); ok && v != nil {
+		m.IdentityClientId = types.StringValue(*v)
+	} else {
+		m.IdentityClientId = types.StringNull()
 	}
 	if v, ok := o.GetRdsProxyOk(); ok && v != nil {
 		m.RdsProxy = types.BoolValue(*v)

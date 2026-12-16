@@ -12,6 +12,11 @@ import (
 func PostgresCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"auth_mode": schema.StringAttribute{
+				Computed:            true,
+				Description:         "How Monte Carlo signs in. `password` takes `password`. `managed_identity` is for Azure Database for PostgreSQL: it signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. `user` is then the PostgreSQL role the identity signs in as. Its `host` must end in `.postgres.database.azure.com`, `.postgres.database.usgovcloudapi.net`, `.postgres.database.chinacloudapi.cn`, and it cannot be combined with `rds_proxy` or `ssl_disabled`.",
+				MarkdownDescription: "How Monte Carlo signs in. `password` takes `password`. `managed_identity` is for Azure Database for PostgreSQL: it signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. `user` is then the PostgreSQL role the identity signs in as. Its `host` must end in `.postgres.database.azure.com`, `.postgres.database.usgovcloudapi.net`, `.postgres.database.chinacloudapi.cn`, and it cannot be combined with `rds_proxy` or `ssl_disabled`.",
+			},
 			"connection_type": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The connection type the credentials are for, such as `snowflake`. Fixed once created.",
@@ -41,6 +46,11 @@ func PostgresCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "Unique identifier of the credentials.",
 				MarkdownDescription: "Unique identifier of the credentials.",
+			},
+			"identity_client_id": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.",
+				MarkdownDescription: "Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.",
 			},
 			"port": schema.Int64Attribute{
 				Computed:            true,
@@ -88,18 +98,20 @@ func PostgresCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 				MarkdownDescription: "Database user Monte Carlo logs in as.",
 			},
 		},
-		Description:         "PostgreSQL credentials are the login Monte Carlo stores for PostgreSQL connections to use. The password is never returned.",
-		MarkdownDescription: "PostgreSQL credentials are the login Monte Carlo stores for PostgreSQL connections to use. The password is never returned.",
+		Description:         "PostgreSQL credentials are how Monte Carlo signs in for PostgreSQL connections: a password, or, for Azure Database for PostgreSQL, the Azure managed identity of a collection agent running in Azure. The password is never returned.",
+		MarkdownDescription: "PostgreSQL credentials are how Monte Carlo signs in for PostgreSQL connections: a password, or, for Azure Database for PostgreSQL, the Azure managed identity of a collection agent running in Azure. The password is never returned.",
 	}
 }
 
 type PostgresCredentialsModel struct {
+	AuthMode                types.String `tfsdk:"auth_mode"`
 	ConnectionType          types.String `tfsdk:"connection_type"`
 	CreatedTime             types.String `tfsdk:"created_time"`
 	CredentialsId           types.String `tfsdk:"credentials_id"`
 	DbName                  types.String `tfsdk:"db_name"`
 	Host                    types.String `tfsdk:"host"`
 	Id                      types.String `tfsdk:"id"`
+	IdentityClientId        types.String `tfsdk:"identity_client_id"`
 	Port                    types.Int64  `tfsdk:"port"`
 	RdsProxy                types.Bool   `tfsdk:"rds_proxy"`
 	SslCaData               types.String `tfsdk:"ssl_ca_data"`

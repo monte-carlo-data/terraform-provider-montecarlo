@@ -40,6 +40,8 @@ func (r *azureSqlDatabaseCredentialsResource) Schema(ctx context.Context, _ reso
 	useStateForUnknown(s.Attributes, "azure_sql_database_credentials.created_time", &resp.Diagnostics)
 	useStateForUnknown(s.Attributes, "azure_sql_database_credentials.id", &resp.Diagnostics)
 	useStateForUnknown(s.Attributes, "azure_sql_database_credentials.storage_type", &resp.Diagnostics)
+	// The update clears these when it sends null, so dropping one from the config plans null rather than keeping what state holds.
+	clearOnNull(s.Attributes, "azure_sql_database_credentials.identity_client_id", &resp.Diagnostics)
 	resp.Schema = s
 }
 
@@ -65,7 +67,19 @@ func (r *azureSqlDatabaseCredentialsResource) Create(ctx context.Context, req re
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	body := sdk.NewAzureSqlDatabaseCredentialsIn(plan.Host.ValueString(), int32(plan.Port.ValueInt64()), plan.User.ValueString(), config.PasswordWo.ValueString(), plan.DbName.ValueString())
+	body := sdk.NewAzureSqlDatabaseCredentialsIn(plan.Host.ValueString(), int32(plan.Port.ValueInt64()), plan.DbName.ValueString())
+	if !plan.AuthMode.IsNull() && !plan.AuthMode.IsUnknown() {
+		body.SetAuthMode(sdk.AzureSqlDatabaseAuthMode(plan.AuthMode.ValueString()))
+	}
+	if !plan.IdentityClientId.IsNull() && !plan.IdentityClientId.IsUnknown() {
+		body.SetIdentityClientId(plan.IdentityClientId.ValueString())
+	}
+	if !config.PasswordWo.IsNull() && !config.PasswordWo.IsUnknown() {
+		body.SetPassword(config.PasswordWo.ValueString())
+	}
+	if !plan.User.IsNull() && !plan.User.IsUnknown() {
+		body.SetUser(plan.User.ValueString())
+	}
 	// Retried: the spec marks this operation x-mc-retry-on-transient.
 	out, err := withRetryOnTransient(ctx, func() (*sdk.AzureSqlDatabaseCredentialsOut, *http.Response, error) {
 		return r.clients.api.CredentialsAPI.CreateAzureSqlDatabaseCredentials(ctx).AzureSqlDatabaseCredentialsIn(*body).Execute()
@@ -108,11 +122,19 @@ func (r *azureSqlDatabaseCredentialsResource) Update(ctx context.Context, req re
 		return
 	}
 	body := sdk.NewAzureSqlDatabaseCredentialsPatch()
+	if !plan.AuthMode.IsNull() && !plan.AuthMode.IsUnknown() {
+		body.SetAuthMode(sdk.AzureSqlDatabaseAuthMode(plan.AuthMode.ValueString()))
+	}
 	if !plan.DbName.IsNull() && !plan.DbName.IsUnknown() {
 		body.SetDbName(plan.DbName.ValueString())
 	}
 	if !plan.Host.IsNull() && !plan.Host.IsUnknown() {
 		body.SetHost(plan.Host.ValueString())
+	}
+	if !plan.IdentityClientId.IsNull() && !plan.IdentityClientId.IsUnknown() {
+		body.SetIdentityClientId(plan.IdentityClientId.ValueString())
+	} else if plan.IdentityClientId.IsNull() && !state.IdentityClientId.IsNull() {
+		body.SetIdentityClientIdNil()
 	}
 	if !config.PasswordWo.IsNull() && !config.PasswordWo.IsUnknown() {
 		body.SetPassword(config.PasswordWo.ValueString())
@@ -152,6 +174,7 @@ func (r *azureSqlDatabaseCredentialsResource) ImportState(ctx context.Context, r
 
 func azureSqlDatabaseCredentialsToModel(o *sdk.AzureSqlDatabaseCredentialsOut, password_wo_version types.Int64) resource_azure_sql_database_credentials.AzureSqlDatabaseCredentialsModel {
 	m := resource_azure_sql_database_credentials.AzureSqlDatabaseCredentialsModel{
+		AuthMode:          types.StringValue(string(o.GetAuthMode())),
 		ConnectionType:    types.StringValue(o.GetConnectionType()),
 		CreatedTime:       types.StringValue(o.GetCreatedTime().Format(time.RFC3339)),
 		DbName:            types.StringValue(o.GetDbName()),
@@ -159,8 +182,17 @@ func azureSqlDatabaseCredentialsToModel(o *sdk.AzureSqlDatabaseCredentialsOut, p
 		Id:                types.StringValue(o.GetId()),
 		Port:              types.Int64Value(int64(o.GetPort())),
 		StorageType:       types.StringValue(string(o.GetStorageType())),
-		User:              types.StringValue(o.GetUser()),
 		PasswordWoVersion: password_wo_version,
+	}
+	if v, ok := o.GetIdentityClientIdOk(); ok && v != nil {
+		m.IdentityClientId = types.StringValue(*v)
+	} else {
+		m.IdentityClientId = types.StringNull()
+	}
+	if v, ok := o.GetUserOk(); ok && v != nil {
+		m.User = types.StringValue(*v)
+	} else {
+		m.User = types.StringNull()
 	}
 	// An unreturned field the config omits arrives unknown and no response fills it, so it
 	// resolves to null. Terraform rejects an unknown after apply.

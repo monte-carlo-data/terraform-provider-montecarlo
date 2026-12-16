@@ -58,6 +58,7 @@ func (d *postgresCredentialsDataSource) Read(ctx context.Context, req datasource
 	}
 	m := datasource_postgres_credentials.PostgresCredentialsModel{
 		CredentialsId:  cfg.CredentialsId,
+		AuthMode:       types.StringValue(string(out.GetAuthMode())),
 		ConnectionType: types.StringValue(out.GetConnectionType()),
 		CreatedTime:    types.StringValue(out.GetCreatedTime().Format(time.RFC3339)),
 		DbName:         types.StringValue(out.GetDbName()),
@@ -66,6 +67,11 @@ func (d *postgresCredentialsDataSource) Read(ctx context.Context, req datasource
 		Port:           types.Int64Value(int64(out.GetPort())),
 		StorageType:    types.StringValue(string(out.GetStorageType())),
 		User:           types.StringValue(out.GetUser()),
+	}
+	if v, ok := out.GetIdentityClientIdOk(); ok && v != nil {
+		m.IdentityClientId = types.StringValue(*v)
+	} else {
+		m.IdentityClientId = types.StringNull()
 	}
 	if v, ok := out.GetRdsProxyOk(); ok && v != nil {
 		m.RdsProxy = types.BoolValue(*v)

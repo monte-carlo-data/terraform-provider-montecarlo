@@ -71,6 +71,11 @@ func (d *sqlServerCredentialsDataSource) Read(ctx context.Context, req datasourc
 	} else {
 		m.DbName = types.StringNull()
 	}
+	if v, ok := out.GetIdentityClientIdOk(); ok && v != nil {
+		m.IdentityClientId = types.StringValue(*v)
+	} else {
+		m.IdentityClientId = types.StringNull()
+	}
 	if v, ok := out.GetKdcOk(); ok && v != nil {
 		m.Kdc = types.StringValue(*v)
 	} else {

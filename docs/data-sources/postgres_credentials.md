@@ -3,12 +3,12 @@
 page_title: "montecarlo_postgres_credentials Data Source - Monte Carlo"
 subcategory: "Credentials: Databases"
 description: |-
-  PostgreSQL credentials are the login Monte Carlo stores for PostgreSQL connections to use. The password is never returned.
+  PostgreSQL credentials are how Monte Carlo signs in for PostgreSQL connections: a password, or, for Azure Database for PostgreSQL, the Azure managed identity of a collection agent running in Azure. The password is never returned.
 ---
 
 # montecarlo_postgres_credentials (Data Source)
 
-PostgreSQL credentials are the login Monte Carlo stores for PostgreSQL connections to use. The password is never returned.
+PostgreSQL credentials are how Monte Carlo signs in for PostgreSQL connections: a password, or, for Azure Database for PostgreSQL, the Azure managed identity of a collection agent running in Azure. The password is never returned.
 
 
 
@@ -21,11 +21,13 @@ PostgreSQL credentials are the login Monte Carlo stores for PostgreSQL connectio
 
 ### Read-Only
 
+- `auth_mode` (String) How Monte Carlo signs in. `password` takes `password`. `managed_identity` is for Azure Database for PostgreSQL: it signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. `user` is then the PostgreSQL role the identity signs in as. Its `host` must end in `.postgres.database.azure.com`, `.postgres.database.usgovcloudapi.net`, `.postgres.database.chinacloudapi.cn`, and it cannot be combined with `rds_proxy` or `ssl_disabled`.
 - `connection_type` (String) The connection type the credentials are for, such as `snowflake`. Fixed once created.
 - `created_time` (String) When the credentials were created.
 - `db_name` (String) Database to connect to.
 - `host` (String) Hostname of the database endpoint.
 - `id` (String) Unique identifier of the credentials.
+- `identity_client_id` (String) Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.
 - `port` (Number) Port the database listens on.
 - `rds_proxy` (Boolean) Whether `host` is an Amazon RDS Proxy endpoint. Null when unset.
 - `ssl_ca_data` (String) PEM text of the CA certificate the server's certificate is checked against. Null when none is set.

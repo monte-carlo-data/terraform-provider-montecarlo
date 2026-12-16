@@ -3,12 +3,12 @@
 page_title: "montecarlo_sql_server_credentials Resource - Monte Carlo"
 subcategory: "Credentials: Databases"
 description: |-
-  SQL Server credentials are the login Monte Carlo stores for SQL Server connections to use: a SQL login, or Windows Authentication with Kerberos. The password and the keytab are never returned.
+  SQL Server credentials are how Monte Carlo signs in for SQL Server connections: a SQL login, Windows Authentication with Kerberos, or the Azure managed identity of a collection agent running in Azure. The password and the keytab are never returned.
 ---
 
 # montecarlo_sql_server_credentials (Resource)
 
-SQL Server credentials are the login Monte Carlo stores for SQL Server connections to use: a SQL login, or Windows Authentication with Kerberos. The password and the keytab are never returned.
+SQL Server credentials are how Monte Carlo signs in for SQL Server connections: a SQL login, Windows Authentication with Kerberos, or the Azure managed identity of a collection agent running in Azure. The password and the keytab are never returned.
 
 ## Example Usage
 
@@ -68,6 +68,19 @@ resource "montecarlo_sql_server_credentials" "sql_server" {
   password_wo_version = 1
 }
 
+# Or sign in with no secret, as the Azure managed identity of the deployment's
+# collection agent. The agent must run in your Azure account, and `host` must be
+# an Azure endpoint. Leave out `identity_client_id` to use the agent's
+# system-assigned identity; set it to use a user-assigned one.
+resource "montecarlo_sql_server_credentials" "managed_identity" {
+  host    = "example-server.database.windows.net"
+  port    = 1433
+  db_name = "analytics"
+
+  auth_mode          = "managed_identity"
+  identity_client_id = "00000000-0000-0000-0000-000000000000"
+}
+
 # The connection's type comes from the credentials, and has to fit the
 # warehouse's type.
 resource "montecarlo_connection" "sql_server" {
@@ -99,8 +112,9 @@ output "connection_type" {
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `auth_mode` (String) How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`.
+- `auth_mode` (String) How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.
 - `db_name` (String) Database to connect to.
+- `identity_client_id` (String) Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity.
 - `kdc` (String) Hostname of the key distribution center, optionally with `:port`, for `kerberos`.
 - `keytab_base64_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Base64-encoded keytab for `principal`, for `kerberos`. Send this or `password`. Stored by Monte Carlo and never returned.
 - `keytab_base64_wo_version` (Number) Bump to send `keytab_base64_wo` again. Terraform stores this, never the secret.

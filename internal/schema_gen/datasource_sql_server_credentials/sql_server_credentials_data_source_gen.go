@@ -14,8 +14,8 @@ func SqlServerCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 		Attributes: map[string]schema.Attribute{
 			"auth_mode": schema.StringAttribute{
 				Computed:            true,
-				Description:         "How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`.",
-				MarkdownDescription: "How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`.",
+				Description:         "How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.",
+				MarkdownDescription: "How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.",
 			},
 			"connection_type": schema.StringAttribute{
 				Computed:            true,
@@ -47,10 +47,15 @@ func SqlServerCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 				Description:         "Unique identifier of the credentials.",
 				MarkdownDescription: "Unique identifier of the credentials.",
 			},
+			"identity_client_id": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.",
+				MarkdownDescription: "Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.",
+			},
 			"kdc": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Hostname of the key distribution center, optionally with `:port`, for `kerberos`. Null for `sql`.",
-				MarkdownDescription: "Hostname of the key distribution center, optionally with `:port`, for `kerberos`. Null for `sql`.",
+				Description:         "Hostname of the key distribution center, optionally with `:port`, for `kerberos`. Null for other modes.",
+				MarkdownDescription: "Hostname of the key distribution center, optionally with `:port`, for `kerberos`. Null for other modes.",
 			},
 			"port": schema.Int64Attribute{
 				Computed:            true,
@@ -59,13 +64,13 @@ func SqlServerCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"principal": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Active Directory principal Monte Carlo signs in as, for `kerberos`. Null for `sql`.",
-				MarkdownDescription: "Active Directory principal Monte Carlo signs in as, for `kerberos`. Null for `sql`.",
+				Description:         "Active Directory principal Monte Carlo signs in as, for `kerberos`. Null for other modes.",
+				MarkdownDescription: "Active Directory principal Monte Carlo signs in as, for `kerberos`. Null for other modes.",
 			},
 			"realm": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Kerberos realm, normally the Active Directory domain in capitals, for `kerberos`. Null for `sql`.",
-				MarkdownDescription: "Kerberos realm, normally the Active Directory domain in capitals, for `kerberos`. Null for `sql`.",
+				Description:         "Kerberos realm, normally the Active Directory domain in capitals, for `kerberos`. Null for other modes.",
+				MarkdownDescription: "Kerberos realm, normally the Active Directory domain in capitals, for `kerberos`. Null for other modes.",
 			},
 			"storage_type": schema.StringAttribute{
 				Computed:            true,
@@ -74,27 +79,28 @@ func SqlServerCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 			},
 			"user": schema.StringAttribute{
 				Computed:            true,
-				Description:         "SQL login Monte Carlo signs in as, for `sql`. Null for `kerberos`.",
-				MarkdownDescription: "SQL login Monte Carlo signs in as, for `sql`. Null for `kerberos`.",
+				Description:         "SQL login Monte Carlo signs in as, for `sql`. Null for other modes.",
+				MarkdownDescription: "SQL login Monte Carlo signs in as, for `sql`. Null for other modes.",
 			},
 		},
-		Description:         "SQL Server credentials are the login Monte Carlo stores for SQL Server connections to use: a SQL login, or Windows Authentication with Kerberos. The password and the keytab are never returned.",
-		MarkdownDescription: "SQL Server credentials are the login Monte Carlo stores for SQL Server connections to use: a SQL login, or Windows Authentication with Kerberos. The password and the keytab are never returned.",
+		Description:         "SQL Server credentials are how Monte Carlo signs in for SQL Server connections: a SQL login, Windows Authentication with Kerberos, or the Azure managed identity of a collection agent running in Azure. The password and the keytab are never returned.",
+		MarkdownDescription: "SQL Server credentials are how Monte Carlo signs in for SQL Server connections: a SQL login, Windows Authentication with Kerberos, or the Azure managed identity of a collection agent running in Azure. The password and the keytab are never returned.",
 	}
 }
 
 type SqlServerCredentialsModel struct {
-	AuthMode       types.String `tfsdk:"auth_mode"`
-	ConnectionType types.String `tfsdk:"connection_type"`
-	CreatedTime    types.String `tfsdk:"created_time"`
-	CredentialsId  types.String `tfsdk:"credentials_id"`
-	DbName         types.String `tfsdk:"db_name"`
-	Host           types.String `tfsdk:"host"`
-	Id             types.String `tfsdk:"id"`
-	Kdc            types.String `tfsdk:"kdc"`
-	Port           types.Int64  `tfsdk:"port"`
-	Principal      types.String `tfsdk:"principal"`
-	Realm          types.String `tfsdk:"realm"`
-	StorageType    types.String `tfsdk:"storage_type"`
-	User           types.String `tfsdk:"user"`
+	AuthMode         types.String `tfsdk:"auth_mode"`
+	ConnectionType   types.String `tfsdk:"connection_type"`
+	CreatedTime      types.String `tfsdk:"created_time"`
+	CredentialsId    types.String `tfsdk:"credentials_id"`
+	DbName           types.String `tfsdk:"db_name"`
+	Host             types.String `tfsdk:"host"`
+	Id               types.String `tfsdk:"id"`
+	IdentityClientId types.String `tfsdk:"identity_client_id"`
+	Kdc              types.String `tfsdk:"kdc"`
+	Port             types.Int64  `tfsdk:"port"`
+	Principal        types.String `tfsdk:"principal"`
+	Realm            types.String `tfsdk:"realm"`
+	StorageType      types.String `tfsdk:"storage_type"`
+	User             types.String `tfsdk:"user"`
 }
