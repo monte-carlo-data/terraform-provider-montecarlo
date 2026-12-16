@@ -355,22 +355,89 @@ func TestAnUnchangedRedshiftExternalIDIsSentAsItIs(t *testing.T) {
 // Removing auth attributes from the configuration, beside another change, clears the ones the
 // update clears on null: each one state holds plans null and is sent as null. auth_type and
 // assumable_role plan unknown and are left out, so the stored mode and role stay. cluster_identifier,
-// which state does not hold, is left out too. Nothing is sent as an empty string.
+// which state does not hold, plans null and is left out. Nothing is sent as an empty string.
 func TestRemovingRedshiftAuthAttributesFromTheConfigurationClearsTheOnesTheUpdateClears(t *testing.T) {
 	config := redshiftWithBase(map[string]tftypes.Value{"user": str("monte_carlo"), "port": num(5440)})
 	planned, body := redshiftApply(t, redshiftAssumeRoleState, config, redshiftAssumeRoleOut)
-	for _, name := range []string{"external_id", "aws_region", "workgroup_name"} {
+	for _, name := range []string{"external_id", "aws_region", "workgroup_name", "cluster_identifier"} {
 		if !planned[name].IsNull() {
 			t.Errorf("planned %s = %v, want null", name, planned[name])
 		}
 	}
-	for _, name := range []string{"auth_type", "assumable_role", "cluster_identifier"} {
+	for _, name := range []string{"auth_type", "assumable_role"} {
 		if planned[name].IsKnown() {
 			t.Errorf("planned %s = %v, want unknown", name, planned[name])
 		}
 	}
 	redshiftWantSent(t, body, map[string]any{"external_id": nil, "aws_region": nil, "workgroup_name": nil})
 	redshiftWantLeftOut(t, body, "auth_type", "assumable_role", "cluster_identifier")
+}
+
+// redshiftClearOnNull is every attribute the update clears on null.
+var redshiftClearOnNull = []string{
+	"external_id", "aws_region", "cluster_identifier", "workgroup_name", "ssl_ca_data", "ssl_disabled",
+	"ssl_skip_cert_verification",
+}
+
+// An attribute the update clears on null that state does not hold and the configuration leaves
+// out plans null beside another change, not "known after apply": the API never fills one on its
+// own. It is left out of the update, as before. The unmarked user, ssl_verify_cert and
+// ssl_verify_identity are not touched: left out of the configuration they plan unknown and are
+// left out, so the API keeps what it holds.
+func TestAnUnsetRedshiftAttributeTheUpdateClearsPlansNullBesideAnotherChange(t *testing.T) {
+	prior := redshiftState(redshiftWith(redshiftPasswordCfg, map[string]tftypes.Value{
+		"password_wo": nullString(), "auth_type": str("password"),
+	}))
+	config := redshiftWithBase(map[string]tftypes.Value{
+		"auth_type": str("password"), "password_wo_version": num(1), "port": num(5440),
+	})
+	planned, body := redshiftApply(t, prior, config, redshiftPasswordOut)
+	for _, name := range redshiftClearOnNull {
+		if !planned[name].IsKnown() || !planned[name].IsNull() {
+			t.Errorf("planned %s = %v, want null", name, planned[name])
+		}
+	}
+	for _, name := range []string{"user", "ssl_verify_cert", "ssl_verify_identity"} {
+		if planned[name].IsKnown() {
+			t.Errorf("planned %s = %v, want unknown", name, planned[name])
+		}
+	}
+	redshiftWantLeftOut(t, body, append(redshiftClearOnNull, "user", "ssl_verify_cert", "ssl_verify_identity")...)
+	redshiftWantSent(t, body, map[string]any{"port": float64(5440)})
+}
+
+// Each attribute the update clears on null that the configuration sets plans the configured
+// value, whether or not state holds one.
+func TestAConfiguredRedshiftAttributeTheUpdateClearsPlansTheConfiguredValue(t *testing.T) {
+	prior := redshiftState(redshiftWith(redshiftPasswordCfg, map[string]tftypes.Value{
+		"password_wo": nullString(), "auth_type": str("password"),
+	}))
+	set := map[string]tftypes.Value{
+		"external_id": str("example-external-id"), "aws_region": str("eu-west-1"),
+		"cluster_identifier": str("example"), "workgroup_name": str("example-workgroup"),
+		"ssl_ca_data": str("not-a-real-certificate"), "ssl_disabled": tftypes.NewValue(tftypes.Bool, false),
+		"ssl_skip_cert_verification": tftypes.NewValue(tftypes.Bool, true),
+	}
+	config := redshiftWithBase(redshiftWith(redshiftPasswordCfg, set))
+	planned, _ := redshiftPlan(t, prior, config)
+	got := redshiftAttributes(t, planned)
+	for _, name := range redshiftClearOnNull {
+		if !got[name].Equal(set[name]) {
+			t.Errorf("planned %s = %v, want %v", name, got[name], set[name])
+		}
+	}
+}
+
+// Creating credentials leaves the attributes the update clears on null to the API: one the
+// configuration leaves out plans unknown, as before.
+func TestCreatingRedshiftCredentialsLeavesUnsetAttributesTheUpdateClearsUnknown(t *testing.T) {
+	planned, _ := redshiftPlan(t, nil, redshiftWithBase(redshiftPasswordCfg))
+	got := redshiftAttributes(t, planned)
+	for _, name := range redshiftClearOnNull {
+		if got[name].IsKnown() {
+			t.Errorf("planned %s = %v, want unknown", name, got[name])
+		}
+	}
 }
 
 // An SSL option stored as false that the configuration leaves out, such as on imported
