@@ -12,6 +12,11 @@ import (
 func AzureSqlDatabaseCredentialsDataSourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
 		Attributes: map[string]schema.Attribute{
+			"auth_mode": schema.StringAttribute{
+				Computed:            true,
+				Description:         "How Monte Carlo signs in. `sql` takes `user` and `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.",
+				MarkdownDescription: "How Monte Carlo signs in. `sql` takes `user` and `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.",
+			},
 			"connection_type": schema.StringAttribute{
 				Computed:            true,
 				Description:         "The connection type the credentials are for, such as `snowflake`. Fixed once created.",
@@ -42,6 +47,11 @@ func AzureSqlDatabaseCredentialsDataSourceSchema(ctx context.Context) schema.Sch
 				Description:         "Unique identifier of the credentials.",
 				MarkdownDescription: "Unique identifier of the credentials.",
 			},
+			"identity_client_id": schema.StringAttribute{
+				Computed:            true,
+				Description:         "Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.",
+				MarkdownDescription: "Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.",
+			},
 			"port": schema.Int64Attribute{
 				Computed:            true,
 				Description:         "Port the database listens on.",
@@ -54,23 +64,25 @@ func AzureSqlDatabaseCredentialsDataSourceSchema(ctx context.Context) schema.Sch
 			},
 			"user": schema.StringAttribute{
 				Computed:            true,
-				Description:         "Database user Monte Carlo logs in as.",
-				MarkdownDescription: "Database user Monte Carlo logs in as.",
+				Description:         "SQL login Monte Carlo signs in as, for `sql`. Null for `managed_identity`.",
+				MarkdownDescription: "SQL login Monte Carlo signs in as, for `sql`. Null for `managed_identity`.",
 			},
 		},
-		Description:         "Azure SQL Database credentials are the login Monte Carlo stores for Azure SQL Database connections to use. The password is never returned.",
-		MarkdownDescription: "Azure SQL Database credentials are the login Monte Carlo stores for Azure SQL Database connections to use. The password is never returned.",
+		Description:         "Azure SQL Database credentials are how Monte Carlo signs in for Azure SQL Database connections: a SQL login, or the Azure managed identity of a collection agent running in Azure. The password is never returned.",
+		MarkdownDescription: "Azure SQL Database credentials are how Monte Carlo signs in for Azure SQL Database connections: a SQL login, or the Azure managed identity of a collection agent running in Azure. The password is never returned.",
 	}
 }
 
 type AzureSqlDatabaseCredentialsModel struct {
-	ConnectionType types.String `tfsdk:"connection_type"`
-	CreatedTime    types.String `tfsdk:"created_time"`
-	CredentialsId  types.String `tfsdk:"credentials_id"`
-	DbName         types.String `tfsdk:"db_name"`
-	Host           types.String `tfsdk:"host"`
-	Id             types.String `tfsdk:"id"`
-	Port           types.Int64  `tfsdk:"port"`
-	StorageType    types.String `tfsdk:"storage_type"`
-	User           types.String `tfsdk:"user"`
+	AuthMode         types.String `tfsdk:"auth_mode"`
+	ConnectionType   types.String `tfsdk:"connection_type"`
+	CreatedTime      types.String `tfsdk:"created_time"`
+	CredentialsId    types.String `tfsdk:"credentials_id"`
+	DbName           types.String `tfsdk:"db_name"`
+	Host             types.String `tfsdk:"host"`
+	Id               types.String `tfsdk:"id"`
+	IdentityClientId types.String `tfsdk:"identity_client_id"`
+	Port             types.Int64  `tfsdk:"port"`
+	StorageType      types.String `tfsdk:"storage_type"`
+	User             types.String `tfsdk:"user"`
 }

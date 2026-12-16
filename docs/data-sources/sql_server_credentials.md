@@ -3,12 +3,12 @@
 page_title: "montecarlo_sql_server_credentials Data Source - Monte Carlo"
 subcategory: "Credentials: Databases"
 description: |-
-  SQL Server credentials are the login Monte Carlo stores for SQL Server connections to use: a SQL login, or Windows Authentication with Kerberos. The password and the keytab are never returned.
+  SQL Server credentials are how Monte Carlo signs in for SQL Server connections: a SQL login, Windows Authentication with Kerberos, or the Azure managed identity of a collection agent running in Azure. The password and the keytab are never returned.
 ---
 
 # montecarlo_sql_server_credentials (Data Source)
 
-SQL Server credentials are the login Monte Carlo stores for SQL Server connections to use: a SQL login, or Windows Authentication with Kerberos. The password and the keytab are never returned.
+SQL Server credentials are how Monte Carlo signs in for SQL Server connections: a SQL login, Windows Authentication with Kerberos, or the Azure managed identity of a collection agent running in Azure. The password and the keytab are never returned.
 
 
 
@@ -21,15 +21,16 @@ SQL Server credentials are the login Monte Carlo stores for SQL Server connectio
 
 ### Read-Only
 
-- `auth_mode` (String) How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`.
+- `auth_mode` (String) How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.
 - `connection_type` (String) The connection type the credentials are for, such as `snowflake`. Fixed once created.
 - `created_time` (String) When the credentials were created.
 - `db_name` (String) Database to connect to. Null when none is set.
 - `host` (String) Hostname of the database endpoint. For `kerberos`, the fully qualified name the server's service principal is registered under.
 - `id` (String) Unique identifier of the credentials.
-- `kdc` (String) Hostname of the key distribution center, optionally with `:port`, for `kerberos`. Null for `sql`.
+- `identity_client_id` (String) Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity. Null when none is set.
+- `kdc` (String) Hostname of the key distribution center, optionally with `:port`, for `kerberos`. Null for other modes.
 - `port` (Number) Port the database listens on.
-- `principal` (String) Active Directory principal Monte Carlo signs in as, for `kerberos`. Null for `sql`.
-- `realm` (String) Kerberos realm, normally the Active Directory domain in capitals, for `kerberos`. Null for `sql`.
+- `principal` (String) Active Directory principal Monte Carlo signs in as, for `kerberos`. Null for other modes.
+- `realm` (String) Kerberos realm, normally the Active Directory domain in capitals, for `kerberos`. Null for other modes.
 - `storage_type` (String) Where the secret lives. Fixed once created.
-- `user` (String) SQL login Monte Carlo signs in as, for `sql`. Null for `kerberos`.
+- `user` (String) SQL login Monte Carlo signs in as, for `sql`. Null for other modes.

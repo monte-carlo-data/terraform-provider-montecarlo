@@ -39,6 +39,8 @@ func (r *sqlServerCredentialsResource) Schema(ctx context.Context, _ resource.Sc
 	useStateForUnknown(s.Attributes, "sql_server_credentials.created_time", &resp.Diagnostics)
 	useStateForUnknown(s.Attributes, "sql_server_credentials.id", &resp.Diagnostics)
 	useStateForUnknown(s.Attributes, "sql_server_credentials.storage_type", &resp.Diagnostics)
+	// The update clears these when it sends null, so dropping one from the config plans null rather than keeping what state holds.
+	clearOnNull(s.Attributes, "sql_server_credentials.identity_client_id", &resp.Diagnostics)
 	resp.Schema = s
 }
 
@@ -70,6 +72,9 @@ func (r *sqlServerCredentialsResource) Create(ctx context.Context, req resource.
 	}
 	if !plan.DbName.IsNull() && !plan.DbName.IsUnknown() {
 		body.SetDbName(plan.DbName.ValueString())
+	}
+	if !plan.IdentityClientId.IsNull() && !plan.IdentityClientId.IsUnknown() {
+		body.SetIdentityClientId(plan.IdentityClientId.ValueString())
 	}
 	if !plan.Kdc.IsNull() && !plan.Kdc.IsUnknown() {
 		body.SetKdc(plan.Kdc.ValueString())
@@ -140,6 +145,11 @@ func (r *sqlServerCredentialsResource) Update(ctx context.Context, req resource.
 	if !plan.Host.IsNull() && !plan.Host.IsUnknown() {
 		body.SetHost(plan.Host.ValueString())
 	}
+	if !plan.IdentityClientId.IsNull() && !plan.IdentityClientId.IsUnknown() {
+		body.SetIdentityClientId(plan.IdentityClientId.ValueString())
+	} else if plan.IdentityClientId.IsNull() && !state.IdentityClientId.IsNull() {
+		body.SetIdentityClientIdNil()
+	}
 	if !plan.Kdc.IsNull() && !plan.Kdc.IsUnknown() {
 		body.SetKdc(plan.Kdc.ValueString())
 	}
@@ -204,6 +214,11 @@ func sqlServerCredentialsToModel(o *sdk.SqlServerCredentialsOut, keytab_base64_w
 		m.DbName = types.StringValue(*v)
 	} else {
 		m.DbName = types.StringNull()
+	}
+	if v, ok := o.GetIdentityClientIdOk(); ok && v != nil {
+		m.IdentityClientId = types.StringValue(*v)
+	} else {
+		m.IdentityClientId = types.StringNull()
 	}
 	if v, ok := o.GetKdcOk(); ok && v != nil {
 		m.Kdc = types.StringValue(*v)

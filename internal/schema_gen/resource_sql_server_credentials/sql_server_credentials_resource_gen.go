@@ -9,6 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"regexp"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 )
@@ -19,12 +20,13 @@ func SqlServerCredentialsResourceSchema(ctx context.Context) schema.Schema {
 			"auth_mode": schema.StringAttribute{
 				Optional:            true,
 				Computed:            true,
-				Description:         "How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`.",
-				MarkdownDescription: "How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`.",
+				Description:         "How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.",
+				MarkdownDescription: "How Monte Carlo signs in. `sql` takes `user` and `password`. `kerberos` takes `realm`, `kdc`, `principal`, and one of `keytab_base64` or `password`. `managed_identity` signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. Its `host` must end in `.database.windows.net`, `.database.usgovcloudapi.net` or `.database.chinacloudapi.cn`.",
 				Validators: []validator.String{
 					stringvalidator.OneOf(
 						"sql",
 						"kerberos",
+						"managed_identity",
 					),
 				},
 			},
@@ -59,6 +61,15 @@ func SqlServerCredentialsResourceSchema(ctx context.Context) schema.Schema {
 				Computed:            true,
 				Description:         "Unique identifier of the credentials.",
 				MarkdownDescription: "Unique identifier of the credentials.",
+			},
+			"identity_client_id": schema.StringAttribute{
+				Optional:            true,
+				Computed:            true,
+				Description:         "Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity.",
+				MarkdownDescription: "Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity.",
+				Validators: []validator.String{
+					stringvalidator.RegexMatches(regexp.MustCompile("^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"), ""),
+				},
 			},
 			"kdc": schema.StringAttribute{
 				Optional:            true,
@@ -146,8 +157,8 @@ func SqlServerCredentialsResourceSchema(ctx context.Context) schema.Schema {
 				},
 			},
 		},
-		Description:         "SQL Server credentials are the login Monte Carlo stores for SQL Server connections to use: a SQL login, or Windows Authentication with Kerberos. The password and the keytab are never returned.",
-		MarkdownDescription: "SQL Server credentials are the login Monte Carlo stores for SQL Server connections to use: a SQL login, or Windows Authentication with Kerberos. The password and the keytab are never returned.",
+		Description:         "SQL Server credentials are how Monte Carlo signs in for SQL Server connections: a SQL login, Windows Authentication with Kerberos, or the Azure managed identity of a collection agent running in Azure. The password and the keytab are never returned.",
+		MarkdownDescription: "SQL Server credentials are how Monte Carlo signs in for SQL Server connections: a SQL login, Windows Authentication with Kerberos, or the Azure managed identity of a collection agent running in Azure. The password and the keytab are never returned.",
 	}
 }
 
@@ -158,6 +169,7 @@ type SqlServerCredentialsModel struct {
 	DbName                types.String `tfsdk:"db_name"`
 	Host                  types.String `tfsdk:"host"`
 	Id                    types.String `tfsdk:"id"`
+	IdentityClientId      types.String `tfsdk:"identity_client_id"`
 	Kdc                   types.String `tfsdk:"kdc"`
 	KeytabBase64Wo        types.String `tfsdk:"keytab_base64_wo"`
 	KeytabBase64WoVersion types.Int64  `tfsdk:"keytab_base64_wo_version"`

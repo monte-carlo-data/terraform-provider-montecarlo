@@ -3,12 +3,12 @@
 page_title: "montecarlo_postgres_credentials Resource - Monte Carlo"
 subcategory: "Credentials: Databases"
 description: |-
-  PostgreSQL credentials are the login Monte Carlo stores for PostgreSQL connections to use. The password is never returned.
+  PostgreSQL credentials are how Monte Carlo signs in for PostgreSQL connections: a password, or, for Azure Database for PostgreSQL, the Azure managed identity of a collection agent running in Azure. The password is never returned.
 ---
 
 # montecarlo_postgres_credentials (Resource)
 
-PostgreSQL credentials are the login Monte Carlo stores for PostgreSQL connections to use. The password is never returned.
+PostgreSQL credentials are how Monte Carlo signs in for PostgreSQL connections: a password, or, for Azure Database for PostgreSQL, the Azure managed identity of a collection agent running in Azure. The password is never returned.
 
 ## Example Usage
 
@@ -93,17 +93,19 @@ output "connection_type" {
 
 ### Required
 
-> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
-
 - `db_name` (String) Database to connect to.
 - `host` (String) Hostname of the database endpoint.
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of the database user. Stored by Monte Carlo and never returned.
-- `password_wo_version` (Number) Bump to send `password_wo` again. Terraform stores this, never the secret.
 - `port` (Number) Port the database listens on.
 - `user` (String) Database user Monte Carlo logs in as.
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
+- `auth_mode` (String) How Monte Carlo signs in. `password` takes `password`. `managed_identity` is for Azure Database for PostgreSQL: it signs in as the Azure managed identity of the deployment's collection agent, which must run in Azure. It takes no secret, and an optional `identity_client_id`. `user` is then the PostgreSQL role the identity signs in as. Its `host` must end in `.postgres.database.azure.com`, `.postgres.database.usgovcloudapi.net`, `.postgres.database.chinacloudapi.cn`, and it cannot be combined with `rds_proxy` or `ssl_disabled`.
+- `identity_client_id` (String) Client ID of the user-assigned managed identity Monte Carlo signs in as, for `managed_identity`. Leave it out to sign in as the agent's system-assigned identity.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of `user`, for `password`. Stored by Monte Carlo and never returned.
+- `password_wo_version` (Number) Bump to send `password_wo` again. Terraform stores this, never the secret.
 - `rds_proxy` (Boolean) Whether `host` is an Amazon RDS Proxy endpoint.
 - `ssl_ca_data` (String) PEM text of the CA certificate the server's certificate is checked against.
 - `ssl_disabled` (Boolean) Connect without TLS.
