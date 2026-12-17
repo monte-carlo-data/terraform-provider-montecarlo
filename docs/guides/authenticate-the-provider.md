@@ -54,7 +54,7 @@ terraform {
   required_providers {
     montecarlo = {
       source  = "monte-carlo-data/montecarlo"
-      version = "~> 0.4.0"
+      version = "~> 0.5.0"
     }
   }
 }
